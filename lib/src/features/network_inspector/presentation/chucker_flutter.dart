@@ -1,5 +1,6 @@
 import 'package:chucker_flutter_plus/src/config/theme/inspector_theme.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' as flutter_l10n;
 import 'package:material_ui/material_ui.dart';
 
 import 'dart:convert';
@@ -477,7 +478,11 @@ class _IsolatedInspectorState extends State<_IsolatedInspector> {
               // material_ui has its own MaterialLocalizations type, separate
               // from Flutter's. Keep host delegates and also load the
               // delegates needed by inspector widgets.
-              delegates: GlobalMaterialLocalizations.delegates,
+              delegates: [
+                ...GlobalMaterialLocalizations.delegates,
+                flutter_l10n.GlobalMaterialLocalizations.delegate,
+                flutter_l10n.GlobalWidgetsLocalizations.delegate,
+              ],
               child: SafeArea(
                 child: Navigator(
                   onGenerateRoute: (routeSettings) => AppRoutes.onGenerateRoute(
