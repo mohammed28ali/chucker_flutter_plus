@@ -12,6 +12,16 @@ class InspectorConfig {
     this.inAppNotificationPosition = BannerPosition.top,
     this.notifyOnlyOnError = false,
     this.maximumEntries = 100,
+    this.redactHeaders = const {'authorization', 'cookie', 'set-cookie'},
+    this.redactBodyKeys = const {
+      'password',
+      'token',
+      'access_token',
+      'refresh_token',
+      'secret',
+      'api_key',
+    },
+    this.redactionReplacement = '██REDACTED██',
     this.androidNotificationIcon =
         ChuckerNotificationService.defaultAndroidIcon,
   });
@@ -23,6 +33,9 @@ class InspectorConfig {
   final BannerPosition inAppNotificationPosition;
   final bool notifyOnlyOnError;
   final int maximumEntries;
+  final Set<String> redactHeaders;
+  final Set<String> redactBodyKeys;
+  final String redactionReplacement;
 
   /// Android status bar notification icon resource name.
   ///

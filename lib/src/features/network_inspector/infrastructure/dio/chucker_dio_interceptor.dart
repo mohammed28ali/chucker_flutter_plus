@@ -47,10 +47,14 @@ class ChuckerDioInterceptor extends Interceptor {
         responseHeaders: ChuckerFlutterPlus.redactHeaders(
           _headers(response.headers),
         ),
-        rawRequestBody: await BodyCapture.multipartBody(request.data),
-        rawResponseBody: BodyCapture.responseRaw(
-          response.data,
-          response.headers.value('content-type'),
+        rawRequestBody: ChuckerFlutterPlus.redactBody(
+          await BodyCapture.multipartBody(request.data),
+        ),
+        rawResponseBody: ChuckerFlutterPlus.redactBody(
+          BodyCapture.responseRaw(
+            response.data,
+            response.headers.value('content-type'),
+          ),
         ),
         requestBodySize: BodyCapture.size(
           request.data,
@@ -79,12 +83,16 @@ class ChuckerDioInterceptor extends Interceptor {
         responseHeaders: response == null
             ? const {}
             : ChuckerFlutterPlus.redactHeaders(_headers(response.headers)),
-        rawRequestBody: await BodyCapture.multipartBody(request.data),
+        rawRequestBody: ChuckerFlutterPlus.redactBody(
+          await BodyCapture.multipartBody(request.data),
+        ),
         rawResponseBody: response == null
             ? null
-            : BodyCapture.responseRaw(
-                response.data,
-                response.headers.value('content-type'),
+            : ChuckerFlutterPlus.redactBody(
+                BodyCapture.responseRaw(
+                  response.data,
+                  response.headers.value('content-type'),
+                ),
               ),
         requestBodySize: BodyCapture.size(
           request.data,

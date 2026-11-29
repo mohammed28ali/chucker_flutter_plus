@@ -13,6 +13,7 @@ import 'inspector_settings.dart';
 import 'inspector_config.dart';
 import 'request_banner.dart';
 import '../../../speed_test/chucker_speed_test.dart';
+import '../../../network_logging/log_redactor.dart';
 
 class ChuckerFlutterPlus {
   ChuckerFlutterPlus._();
@@ -28,6 +29,15 @@ class ChuckerFlutterPlus {
     'cookie',
     'set-cookie',
   };
+  static Set<String> sensitiveBodyKeys = const {
+    'password',
+    'token',
+    'access_token',
+    'refresh_token',
+    'secret',
+    'api_key',
+  };
+  static String redactionReplacement = '██REDACTED██';
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
   static final NavigatorObserver navigatorObserver =
@@ -72,6 +82,15 @@ class ChuckerFlutterPlus {
     String androidNotificationIcon =
         ChuckerNotificationService.defaultAndroidIcon,
     Set<String> redactHeaders = const {'authorization', 'cookie', 'set-cookie'},
+    Set<String> redactBodyKeys = const {
+      'password',
+      'token',
+      'access_token',
+      'refresh_token',
+      'secret',
+      'api_key',
+    },
+    String redactionReplacement = '██REDACTED██',
     GlobalKey<NavigatorState>? navigatorKey,
     void Function(String? payload)? onUnrecognizedNotificationPayload,
   }) async {
@@ -80,6 +99,8 @@ class ChuckerFlutterPlus {
       retention: retention,
       enableOnRelease: enableOnRelease,
       redactHeaders: redactHeaders,
+      redactBodyKeys: redactBodyKeys,
+      redactionReplacement: redactionReplacement,
     );
     await settings.load();
     configure(
@@ -87,6 +108,8 @@ class ChuckerFlutterPlus {
       retention: retention,
       enableOnRelease: enableOnRelease,
       redactHeaders: redactHeaders,
+      redactBodyKeys: redactBodyKeys,
+      redactionReplacement: redactionReplacement,
     );
     final effectiveNavKey = navigatorKey ?? ChuckerFlutterPlus.navigatorKey;
     if (effectiveNavKey.currentContext case final context?
@@ -127,6 +150,8 @@ class ChuckerFlutterPlus {
     Duration? retention,
     bool? enableOnRelease,
     Set<String>? redactHeaders,
+    Set<String>? redactBodyKeys,
+    String? redactionReplacement,
   }) {
     if (maximumEntries < 0) {
       throw ArgumentError.value(
@@ -139,6 +164,11 @@ class ChuckerFlutterPlus {
     sensitiveHeaders = (redactHeaders ?? sensitiveHeaders)
         .map((e) => e.toLowerCase())
         .toSet();
+    sensitiveBodyKeys = (redactBodyKeys ?? sensitiveBodyKeys)
+        .map((e) => e.toLowerCase())
+        .toSet();
+    ChuckerFlutterPlus.redactionReplacement =
+        redactionReplacement ?? ChuckerFlutterPlus.redactionReplacement;
     _dependencies = ChuckerDependencies.create(
       maximumEntries: maximumEntries,
       retention: retention,
@@ -146,7 +176,20 @@ class ChuckerFlutterPlus {
   }
 
   static Map<String, String> redactHeaders(Map<String, String> headers) =>
-      BodyCapture.redact(headers, sensitiveHeaders);
+      BodyCapture.redact(headers, sensitiveHeaders).map(
+        (key, value) => MapEntry(
+          key,
+          value == '██REDACTED██' ? redactionReplacement : value,
+        ),
+      );
+
+  static String? redactBody(String? body) => BodyCapture.redactBody(
+    body,
+    LogRedactor(
+      sensitiveJsonKeys: sensitiveBodyKeys,
+      replacement: redactionReplacement,
+    ),
+  );
 
   static void showChuckerScreen([BuildContext? context]) =>
       showInspector(context);
@@ -310,6 +353,9 @@ class Inspector {
     await ChuckerFlutterPlus.initialize(
       maximumEntries: config.maximumEntries,
       enableOnRelease: config.enableOnRelease,
+      redactHeaders: config.redactHeaders,
+      redactBodyKeys: config.redactBodyKeys,
+      redactionReplacement: config.redactionReplacement,
       enableNotifications: config.showStatusBarNotification,
       androidNotificationIcon: config.androidNotificationIcon,
       navigatorKey: navigatorKey,

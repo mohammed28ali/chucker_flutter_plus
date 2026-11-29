@@ -10,6 +10,7 @@ import '../../features/network_inspector/presentation/pages/request_detail_page.
 import '../../features/network_inspector/presentation/pages/settings_page.dart';
 import '../../features/network_inspector/presentation/pages/performance_page.dart';
 import '../../features/network_inspector/presentation/pages/replay_result_page.dart';
+import '../../features/network_inspector/presentation/pages/request_compare_page.dart';
 import 'routes_name.dart';
 
 abstract final class AppRoutes {
@@ -79,6 +80,13 @@ abstract final class AppRoutes {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => ReplayResultPage(result: result),
+        );
+
+      case Routes.requestCompare:
+        final requests = settings.arguments as List<NetworkTransaction>;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => RequestComparePage(requests: requests),
         );
 
       case Routes.mediaPreview:

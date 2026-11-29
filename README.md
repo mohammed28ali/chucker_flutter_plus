@@ -183,6 +183,13 @@ unless you enter a replacement value. Replaying a write request can repeat its
 side effects. Truncated request bodies and multipart preview captures cannot be
 replayed because the original payload cannot be reconstructed faithfully.
 
+#### Compare requests
+
+Choose **Compare two requests** in the inspector menu, then tap two captured
+requests. The comparison view places their URLs, methods, status, duration,
+transfer sizes, headers, and response bodies side by side. Different values are
+highlighted to make regressions and environment differences easier to spot.
+
 ### Internet speed test
 
 Open a built-in screen to measure latency, download speed, and upload speed:
@@ -344,6 +351,25 @@ await ChuckerFlutterPlus.initialize(
   redactHeaders: {'authorization', 'cookie', 'x-api-key'},
 );
 ```
+
+Sensitive JSON keys in request and response bodies are redacted before they are
+stored too. Customize both rules and the replacement marker at initialization:
+
+```dart
+await ChuckerFlutterPlus.initialize(
+  redactHeaders: {'authorization', 'cookie', 'x-api-key', 'x-session-id'},
+  redactBodyKeys: {
+    'password', 'access_token', 'refresh_token', 'email', 'private_note',
+  },
+  redactionReplacement: '[hidden]',
+);
+```
+
+`InspectorConfig` exposes the same `redactHeaders`, `redactBodyKeys`, and
+`redactionReplacement` options for configuration-object setup. Key matching is
+case and punctuation insensitive, including nested JSON objects and lists.
+Non-JSON text bodies are kept as captured because their structure cannot be
+reliably inspected. Multipart previews retain their existing capture behavior.
 
 Request and response bodies are stored for inspection. Review the data your app
 sends before enabling capture or console logging in production.

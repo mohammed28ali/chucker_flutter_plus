@@ -25,10 +25,9 @@ class ChuckerHttpClient extends http.BaseClient {
           statusCode: response.statusCode,
           requestHeaders: ChuckerFlutterPlus.redactHeaders(request.headers),
           responseHeaders: ChuckerFlutterPlus.redactHeaders(response.headers),
-          rawRequestBody: _requestBody(request),
-          rawResponseBody: BodyCapture.responseRaw(
-            bytes,
-            response.headers['content-type'],
+          rawRequestBody: ChuckerFlutterPlus.redactBody(_requestBody(request)),
+          rawResponseBody: ChuckerFlutterPlus.redactBody(
+            BodyCapture.responseRaw(bytes, response.headers['content-type']),
           ),
           requestBodySize: _requestBodySize(request),
           responseBodySize: response.contentLength ?? bytes.length,
@@ -56,7 +55,7 @@ class ChuckerHttpClient extends http.BaseClient {
           statusCode: null,
           requestHeaders: ChuckerFlutterPlus.redactHeaders(request.headers),
           responseHeaders: const {},
-          rawRequestBody: _requestBody(request),
+          rawRequestBody: ChuckerFlutterPlus.redactBody(_requestBody(request)),
           requestBodySize: _requestBodySize(request),
           error: error.toString(),
           stackTrace: stackTrace.toString(),

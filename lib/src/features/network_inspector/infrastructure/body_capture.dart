@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import '../../../network_logging/log_redactor.dart';
 
 class BodyCapture {
   static const multipartPreviewPrefix = 'CHUCKER_MULTIPART_PREVIEW:';
@@ -83,8 +84,22 @@ class BodyCapture {
     headers.map(
       (key, value) => MapEntry(
         key,
-        sensitive.contains(key.toLowerCase()) ? '██REDACTED██' : value,
+        sensitive.any((item) => _normalize(item) == _normalize(key))
+            ? '██REDACTED██'
+            : value,
       ),
     ),
   );
+
+  static String? redactBody(String? body, LogRedactor redactor) {
+    if (body == null || body.startsWith(multipartPreviewPrefix)) return body;
+    try {
+      return jsonEncode(redactor.redactValue(jsonDecode(body)));
+    } on FormatException {
+      return body;
+    }
+  }
+
+  static String _normalize(String value) =>
+      value.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
 }

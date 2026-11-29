@@ -79,4 +79,5 @@ class InspectorSettingsStore extends ValueNotifier<InspectorSettings> {
       'max': next.maximumEntries,
     });
   }
+
 }

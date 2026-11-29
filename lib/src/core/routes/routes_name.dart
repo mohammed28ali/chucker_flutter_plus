@@ -20,4 +20,5 @@ abstract final class Routes {
 
   /// Result of resending a captured request.
   static const String replayResult = '/replay-result';
+  static const String requestCompare = '/request-compare';
 }

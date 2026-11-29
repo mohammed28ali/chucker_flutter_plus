@@ -44,6 +44,7 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
   bool _openedInitial = false;
   final Set<String> _selected = {};
   bool _selectMode = false;
+  bool _compareMode = false;
 
   @override
   void initState() {
@@ -201,8 +202,31 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
                           return _TransactionTile(
                             transaction: t,
                             selected: _selected.contains(t.id),
-                            selectMode: _selectMode,
+                            selectMode: _selectMode || _compareMode,
                             onTap: () {
+                              if (_compareMode) {
+                                setState(() {
+                                  if (_selected.contains(t.id)) {
+                                    _selected.remove(t.id);
+                                  } else if (_selected.length < 2) {
+                                    _selected.add(t.id);
+                                  }
+                                  if (_selected.length == 2) {
+                                    final selected = filtered
+                                        .where(
+                                          (item) => _selected.contains(item.id),
+                                        )
+                                        .toList();
+                                    _compareMode = false;
+                                    _selected.clear();
+                                    context.pushNamed(
+                                      Routes.requestCompare,
+                                      arguments: selected,
+                                    );
+                                  }
+                                });
+                                return;
+                              }
                               if (_selectMode) {
                                 setState(() {
                                   if (_selected.contains(t.id)) {
@@ -270,6 +294,14 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
             ),
           ),
           const PopupMenuItem(
+            value: 'compare',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.compare_arrows),
+              title: Text('Compare two requests'),
+            ),
+          ),
+          const PopupMenuItem(
             value: 'settings',
             child: Text(AppStrings.settings),
           ),
@@ -290,6 +322,11 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
             context.pushNamed(Routes.performance);
           } else if (v == 'speed_test') {
             await ChuckerFlutterPlus.showSpeedTest(context);
+          } else if (v == 'compare') {
+            setState(() {
+              _compareMode = true;
+              _selected.clear();
+            });
           } else if (v == 'settings') {
             context.pushNamed(Routes.settings);
           } else if (v == 'export') {
