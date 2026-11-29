@@ -16,17 +16,10 @@ class SummaryHeader extends StatelessWidget {
     final total = transactions.length;
     final successes = transactions.where((t) => t.succeeded).length;
     final errors = total - successes;
-    final average =
-        transactions
-            .map((t) => t.duration.inMilliseconds)
-            .fold<int>(0, (sum, ms) => sum + ms) ~/
-        total;
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 420;
           final items = [
             _Metric(
               'Total',
@@ -46,22 +39,16 @@ class SummaryHeader extends StatelessWidget {
               Icons.error_outline,
               InspectorColors.error,
             ),
-            _Metric(
-              'Avg. latency',
-              '${average}ms',
-              Icons.bolt_outlined,
-              InspectorColors.secondary,
-            ),
           ];
           return GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: items.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: compact ? 2 : 4,
+              crossAxisCount: 3,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              mainAxisExtent: 66,
+              mainAxisExtent: 74,
             ),
             itemBuilder: (context, index) => _MetricCard(metric: items[index]),
           );
@@ -87,48 +74,42 @@ class _MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(12),
+        color: metric.color.withValues(
+          alpha: theme.brightness == Brightness.dark ? 0.13 : 0.07,
+        ),
+        border: Border.all(color: metric.color.withValues(alpha: 0.22)),
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: metric.color.withValues(alpha: 0.11),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(metric.icon, color: metric.color, size: 17),
+          Row(
+            children: [
+              Icon(metric.icon, color: metric.color, size: 16),
+              const Spacer(),
+              Text(
+                metric.value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: metric.color,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  metric.value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    height: 1.05,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  metric.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+          const SizedBox(height: 7),
+          Text(
+            metric.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

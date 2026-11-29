@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -56,6 +57,7 @@ class RequestComparePage extends StatelessWidget {
             right: right.rawResponseBody,
             leftTruncated: left.responseBodyTruncated,
             rightTruncated: right.responseBodyTruncated,
+            vertical: true,
           ),
           if (left.error != null || right.error != null) ...[
             const SizedBox(height: 12),
@@ -455,42 +457,63 @@ class _BodySection extends StatelessWidget {
     required this.right,
     required this.leftTruncated,
     required this.rightTruncated,
+    this.vertical = false,
   });
   final String title;
   final String? left;
   final String? right;
   final bool leftTruncated;
   final bool rightTruncated;
+  final bool vertical;
 
   @override
   Widget build(BuildContext context) => SectionCard(
     title: title,
     padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _BodyValue(value: left, truncated: leftTruncated),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _BodyValue(value: right, truncated: rightTruncated),
-        ),
-      ],
-    ),
+    child: vertical
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _BodyValue(
+                label: 'REQUEST A',
+                value: left,
+                truncated: leftTruncated,
+              ),
+              const SizedBox(height: 10),
+              _BodyValue(
+                label: 'REQUEST B',
+                value: right,
+                truncated: rightTruncated,
+              ),
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _BodyValue(value: left, truncated: leftTruncated),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _BodyValue(value: right, truncated: rightTruncated),
+              ),
+            ],
+          ),
   );
 }
 
 class _BodyValue extends StatelessWidget {
-  const _BodyValue({required this.value, required this.truncated});
+  const _BodyValue({required this.value, required this.truncated, this.label});
+  final String? label;
   final String? value;
   final bool truncated;
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = value;
+    final formattedText = _formatJson(text);
     return Container(
-      constraints: const BoxConstraints(minHeight: 66, maxHeight: 260),
+      constraints: const BoxConstraints(minHeight: 66, maxHeight: 320),
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -502,6 +525,16 @@ class _BodyValue extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (label != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      label!,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
                 if (truncated)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
@@ -519,7 +552,7 @@ class _BodyValue extends StatelessWidget {
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: SelectableText(
-                        text,
+                        formattedText,
                         style: const TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 11,
@@ -532,6 +565,16 @@ class _BodyValue extends StatelessWidget {
               ],
             ),
     );
+  }
+}
+
+String _formatJson(String? value) {
+  if (value == null || value.isEmpty) return '';
+  try {
+    final decoded = jsonDecode(value);
+    return const JsonEncoder.withIndent('  ').convert(decoded);
+  } on FormatException {
+    return value;
   }
 }
 

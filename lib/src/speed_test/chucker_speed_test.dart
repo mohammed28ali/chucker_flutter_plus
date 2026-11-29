@@ -297,13 +297,13 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
                 running: running,
                 samples: _speedSamples,
               ),
-              const SizedBox(height: 14),
-              _QualityCard(
-                ping: _ping,
-                download: _download,
-                upload: _upload,
-                phase: _phase,
-              ),
+              // const SizedBox(height: 14),
+              // _QualityCard(
+              //   ping: _ping,
+              //   download: _download,
+              //   upload: _upload,
+              //   phase: _phase,
+              // ),
               const SizedBox(height: 14),
               Row(
                 children: [
@@ -342,7 +342,6 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
                 ],
               ),
               const SizedBox(height: 17),
-              _PhaseTrack(phase: _phase),
               if (_phase == _TestPhase.done) ...[
                 const SizedBox(height: 12),
                 _ResultFooter(elapsed: _elapsed, timestamp: _startedAt),
@@ -565,76 +564,6 @@ class _SpeedHero extends StatelessWidget {
   }
 }
 
-class _PhaseTrack extends StatelessWidget {
-  const _PhaseTrack({required this.phase});
-  final _TestPhase phase;
-
-  @override
-  Widget build(BuildContext context) {
-    final active = switch (phase) {
-      _TestPhase.latency => 0,
-      _TestPhase.download => 1,
-      _TestPhase.upload || _TestPhase.done => 2,
-      _ => -1,
-    };
-    const labels = ['Ping', 'Download', 'Upload'];
-    const icons = [
-      Icons.graphic_eq_rounded,
-      Icons.south_rounded,
-      Icons.north_rounded,
-    ];
-    return Row(
-      children: [
-        for (var i = 0; i < labels.length; i++) ...[
-          Expanded(
-            child: Row(
-              children: [
-                Container(
-                  width: 27,
-                  height: 27,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i <= active
-                        ? const Color(0xFFCCFBF1)
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
-                  ),
-                  child: Icon(
-                    icons[i],
-                    size: 14,
-                    color: i <= active
-                        ? const Color(0xFF0D9488)
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    labels[i],
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: i <= active
-                          ? const Color(0xFF0D9488)
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontWeight: i <= active
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (i < labels.length - 1)
-            Container(
-              width: 15,
-              height: 1,
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-        ],
-      ],
-    );
-  }
-}
 
 class _SpeedGraphPainter extends CustomPainter {
   const _SpeedGraphPainter({required this.samples, required this.color});
@@ -711,14 +640,14 @@ class _QualityCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final score = _qualityScore(ping, download, upload);
     final title = score == null
-        ? 'Connection quality'
-        : score >= 85
-        ? 'Excellent connection'
-        : score >= 65
-        ? 'Good connection'
-        : score >= 40
-        ? 'Fair connection'
-        : 'Needs improvement';
+         ? 'Connection quality'
+         : score >= 85
+         ? 'Excellent connection'
+         : score >= 65
+         ? 'Good connection'
+         : score >= 40
+         ? 'Fair connection'
+       : 'Needs improvement';
     final accent = score == null
         ? colorScheme.primary
         : score >= 65

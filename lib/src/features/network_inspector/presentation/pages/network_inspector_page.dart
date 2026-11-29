@@ -202,7 +202,13 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
                 sort: _sort,
                 onMethodChanged: (v) => setState(() => _methodFilter = v),
                 onStatusChanged: (v) => setState(() => _statusFilter = v),
-                onErrorsOnlyChanged: (v) => setState(() => _errorsOnly = v),
+                onErrorsOnlyChanged: (v) => setState(() {
+                  _errorsOnly = v;
+                  if (v) {
+                    _methodFilter = AppStrings.filterAll;
+                    _statusFilter = AppStrings.filterAll;
+                  }
+                }),
                 onSortChanged: (v) => setState(() => _sort = v),
               ),
               const SizedBox(height: 4),
@@ -433,14 +439,14 @@ class _FiltersRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSizes.gap4),
-          // Status group chips
+          // Status chips stay visible; selecting one clears Errors only.
           ...[
             (AppStrings.filterAll, null),
             ('2xx', InspectorColors.status2xx),
             ('3xx', InspectorColors.status3xx),
             ('4xx', InspectorColors.status4xx),
             ('5xx', InspectorColors.status5xx),
-          ].where((entry) => !errorsOnly || entry.$1 != '2xx').map((entry) {
+          ].map((entry) {
             final label = entry.$1;
             final color = entry.$2;
             final key = label == AppStrings.filterAll
@@ -450,14 +456,16 @@ class _FiltersRow extends StatelessWidget {
               padding: const EdgeInsets.only(right: AppSizes.gap6),
               child: _FilterChip(
                 label: label,
-                selected: statusFilter == key,
+                selected: statusFilter == key && !errorsOnly,
                 color: color,
-                onSelected: () => onStatusChanged(key),
+                onSelected: () {
+                  onErrorsOnlyChanged(false);
+                  onStatusChanged(key);
+                },
               ),
             );
           }),
           const SizedBox(width: AppSizes.gap4),
-          // Errors only toggle
           Padding(
             padding: const EdgeInsets.only(right: AppSizes.gap6),
             child: _FilterChip(
