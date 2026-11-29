@@ -356,6 +356,7 @@ class _LatencyChart extends StatelessWidget {
                     .toList(),
                 color: Theme.of(context).colorScheme.primary,
                 gridColor: Theme.of(context).colorScheme.outlineVariant,
+                textDirection: Directionality.of(context),
               ),
             ),
           ),
@@ -375,9 +376,11 @@ class _LinePainter extends CustomPainter {
     required this.values,
     required this.color,
     required this.gridColor,
+    required this.textDirection,
   });
   final List<double> values;
   final Color color, gridColor;
+  final TextDirection textDirection;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -431,6 +434,7 @@ class _LinePainter extends CustomPainter {
       canvas.drawCircle(point, 3, pointPaint);
       final label = TextPainter(
         text: TextSpan(text: values[i].round().toString(), style: labelStyle),
+        textDirection: textDirection,
       )..layout();
       final labelX = (point.dx - label.width / 2).clamp(
         chart.left,

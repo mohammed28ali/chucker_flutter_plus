@@ -442,9 +442,7 @@ class _RequestTab extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: BodyViewer(
             body: t.rawRequestBody,
-            contentType:
-                t.requestHeaders['content-type'] ??
-                t.requestHeaders['Content-Type'],
+            contentType: _headerValue(t.requestHeaders, 'content-type'),
             truncated: t.requestBodyTruncated,
             label: AppStrings.requestBodyLabel,
           ),
@@ -452,6 +450,13 @@ class _RequestTab extends StatelessWidget {
       ],
     );
   }
+}
+
+String? _headerValue(Map<String, String> headers, String name) {
+  for (final entry in headers.entries) {
+    if (entry.key.toLowerCase() == name.toLowerCase()) return entry.value;
+  }
+  return null;
 }
 
 // ── Response tab ──────────────────────────────────────────────────────────────

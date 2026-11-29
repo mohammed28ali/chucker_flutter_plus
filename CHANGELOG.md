@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.7
+
+- Fixed request JSON body detection so Tree and Pretty views work with any `Content-Type` header casing.
+- Fixed text direction setup for latency chart labels.
+
 ## 1.1.6
 
 - Removed unused connection quality UI from the speed test.
