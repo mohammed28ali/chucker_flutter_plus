@@ -39,12 +39,12 @@ Future<void> main() async {
     inAppNotificationPosition: BannerPosition.top,
     notifyOnlyOnError: false,
     maximumEntries: 200,
-    enableOnRelease: true,
+    enableOnRelease: false,
   );
 
   final logger = NetworkLogger(
     config: const NetworkLogConfig(
-      enableOnRelease: true,
+      enableOnRelease: false,
       logRequestHeaders: true,
       logRequestBody: true,
       logResponseHeaders: true,
@@ -230,7 +230,7 @@ import 'package:chucker_flutter_plus/network_logger.dart';
 
 final logger = NetworkLogger(
   config: const NetworkLogConfig(
-    enableOnRelease: true,
+    enableOnRelease: false,
     logRequestHeaders: true,
     logRequestBody: true,
     logResponseHeaders: true,
