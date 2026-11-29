@@ -5,7 +5,7 @@ import 'package:chucker_flutter_plus/src/core/core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-enum _ViewMode { tree, pretty, raw }
+enum _ViewMode { tree, pretty }
 
 class BodyViewer extends StatefulWidget {
   const BodyViewer({
@@ -203,13 +203,6 @@ class _Toolbar extends StatelessWidget {
               mode,
               onModeChange,
             ),
-            const SizedBox(width: AppSizes.gap4),
-            _ModeButton(
-              AppStrings.bodyViewRaw,
-              _ViewMode.raw,
-              mode,
-              onModeChange,
-            ),
             const SizedBox(width: AppSizes.gap8),
           ],
           const Spacer(),
@@ -281,9 +274,7 @@ class _ModeButton extends StatelessWidget {
           style: TextStyle(
             fontSize: AppSizes.textSm,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-            color: selected
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurfaceVariant,
+            color: selected ? Colors.white : theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ),
