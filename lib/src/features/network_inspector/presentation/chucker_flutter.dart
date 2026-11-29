@@ -458,13 +458,20 @@ class _IsolatedInspectorState extends State<_IsolatedInspector> {
               ),
           child: Material(
             color: theme.scaffoldBackgroundColor,
-            child: SafeArea(
-              child: Navigator(
-                onGenerateRoute: (routeSettings) => AppRoutes.onGenerateRoute(
-                  routeSettings,
-                  dependencies: widget.dependencies,
-                  initialRequestId: widget.requestId,
-                  onClose: ChuckerFlutterPlus.hideInspector,
+            child: Localizations.override(
+              context: context,
+              // material_ui has its own MaterialLocalizations type, separate
+              // from Flutter's. Keep host delegates and also load the
+              // delegates needed by inspector widgets.
+              delegates: GlobalMaterialLocalizations.delegates,
+              child: SafeArea(
+                child: Navigator(
+                  onGenerateRoute: (routeSettings) => AppRoutes.onGenerateRoute(
+                    routeSettings,
+                    dependencies: widget.dependencies,
+                    initialRequestId: widget.requestId,
+                    onClose: ChuckerFlutterPlus.hideInspector,
+                  ),
                 ),
               ),
             ),
