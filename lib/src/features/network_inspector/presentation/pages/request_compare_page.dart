@@ -471,19 +471,23 @@ class _BodySection extends StatelessWidget {
     title: title,
     padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
     child: vertical
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _BodyValue(
-                label: 'REQUEST A',
-                value: left,
-                truncated: leftTruncated,
+              Expanded(
+                child: _BodyValue(
+                  label: 'REQUEST A',
+                  value: left,
+                  truncated: leftTruncated,
+                ),
               ),
-              const SizedBox(height: 10),
-              _BodyValue(
-                label: 'REQUEST B',
-                value: right,
-                truncated: rightTruncated,
+              const SizedBox(width: 10),
+              Expanded(
+                child: _BodyValue(
+                  label: 'REQUEST B',
+                  value: right,
+                  truncated: rightTruncated,
+                ),
               ),
             ],
           )

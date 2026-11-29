@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.5
+
+- Added side-by-side request comparison with vertically formatted JSON response bodies.
+
 ## 1.1.4
 
 - Routed notification taps through the configured navigator key.
