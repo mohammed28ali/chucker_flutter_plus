@@ -193,6 +193,7 @@ class _RequestDetailPageState extends State<RequestDetailPage>
         ) ??
         false;
     final replayable = !transaction.requestBodyTruncated && !unsupportedBody;
+    var sendRequestEnabled = false;
     try {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -230,6 +231,15 @@ class _RequestDetailPageState extends State<RequestDetailPage>
                       const Text(
                         'Replace or remove redaction markers in the URL, headers, or body before sending. Markers are never sent.',
                       ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: sendRequestEnabled,
+                      onChanged: (enabled) => setDialogState(
+                        () => sendRequestEnabled = enabled ?? false,
+                      ),
+                      title: const Text('Enable sending this request'),
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
                     TextField(
                       controller: url,
                       decoration: const InputDecoration(labelText: 'URL'),
@@ -267,7 +277,7 @@ class _RequestDetailPageState extends State<RequestDetailPage>
                 child: const Text('Cancel'),
               ),
               FilledButton.icon(
-                onPressed: replayable
+                onPressed: replayable && sendRequestEnabled
                     ? () => Navigator.of(dialogContext).pop(true)
                     : null,
                 icon: const Icon(Icons.send),
