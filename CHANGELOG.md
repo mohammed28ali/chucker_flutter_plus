@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+- Preserved host locales and localization delegates in the inspector overlay, including locale changes while open.
+- Added safe Chucker notification payload parsing and tap routing, with app fallback handling for other payloads.
+
 ## 1.1.1
 
 - Unified the package barrels on the shared logger API and made legacy adapter entry points re-export it.
