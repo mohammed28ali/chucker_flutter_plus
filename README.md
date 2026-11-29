@@ -158,6 +158,31 @@ await ChuckerFlutterPlus.clearLogs();
 final json = await ChuckerFlutterPlus.exportLogs();
 ```
 
+### Performance dashboard
+
+Open the inspector menu and choose **Performance dashboard** to review the
+captured request history. The dashboard includes average and P95 latency,
+success and error rates, total response data, recent latency distribution,
+request volume over the last hour, status code ratios, and call counts by HTTP
+method and host. Host latency summaries highlight the slower services.
+
+These statistics are calculated from the requests currently retained in local
+history. Response data totals use the captured response sizes, which may use a
+server-provided `Content-Length` where available.
+
+### Replay a request
+
+Open a captured request and choose **Replay request** from the toolbar or
+overflow menu. Review and edit the headers and body in the confirmation dialog,
+then send the request and inspect its response in the replay result screen.
+Replay sends through a short-lived `package:http` client and does not add its
+response to inspector history.
+
+Captured credential headers are redacted in history and omitted from replay
+unless you enter a replacement value. Replaying a write request can repeat its
+side effects. Truncated request bodies and multipart preview captures cannot be
+replayed because the original payload cannot be reconstructed faithfully.
+
 ### Internet speed test
 
 Open a built-in screen to measure latency, download speed, and upload speed:

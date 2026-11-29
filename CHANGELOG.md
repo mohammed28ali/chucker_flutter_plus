@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Added a performance dashboard with latency distribution, request volume, status breakdown, success rate, response data totals, and call count ratio bars by method and host.
+- Added request replay from the request detail screen with editable headers and body, plus a separate response view.
+- Redacted headers are omitted from replay unless replaced. Truncated and multipart preview request bodies cannot be replayed.
+
 ## 1.0.12
 
 - Added previews for multipart request file attachments.
