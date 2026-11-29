@@ -34,7 +34,9 @@ class _PerformancePageState extends State<PerformancePage> {
       actions: [
         IconButton(
           tooltip: 'Refresh',
-          onPressed: () => setState(_load),
+          onPressed: () => setState(() {
+            _load();
+          }),
           icon: const Icon(Icons.refresh),
         ),
       ],
@@ -285,7 +287,10 @@ class _MetricStrip extends StatelessWidget {
         crossAxisCount: compact ? 2 : 4,
         crossAxisSpacing: 8,
         mainAxisSpacing: 8,
-        childAspectRatio: compact ? 2.4 : 1.8,
+        // Keep enough vertical room for the icon, value, and label at larger
+        // text scales. The metric grid is shrink-wrapped inside the page's
+        // scrolling list, so a taller card does not constrain the page.
+        childAspectRatio: compact ? 2.1 : 1.65,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         children: metrics

@@ -55,6 +55,9 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
   double? _download;
   double? _upload;
   double? _liveSpeed;
+  final List<double> _speedSamples = [];
+  DateTime? _startedAt;
+  Duration? _elapsed;
   String? _error;
   http.Client? _client;
 
@@ -72,6 +75,9 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
       _phase = _TestPhase.latency;
       _ping = _download = _upload = null;
       _liveSpeed = null;
+      _speedSamples.clear();
+      _startedAt = DateTime.now();
+      _elapsed = null;
       _error = null;
     });
     try {
@@ -93,6 +99,7 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
       setState(() {
         _upload = upload;
         _phase = _TestPhase.done;
+        _elapsed = DateTime.now().difference(_startedAt!);
       });
     } catch (e) {
       if (!mounted) return;
@@ -144,6 +151,7 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
       if (mounted && watch.elapsedMicroseconds > 0) {
         setState(() {
           _liveSpeed = _mbps(bytes, watch.elapsed);
+          _addSpeedSample(_liveSpeed!);
         });
       }
     }
@@ -174,6 +182,7 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
       if (watch.elapsedMicroseconds > 0 && mounted) {
         setState(() {
           _liveSpeed = _mbps(sent, watch.elapsed);
+          _addSpeedSample(_liveSpeed!);
         });
       }
       await Future<void>.delayed(Duration.zero);
@@ -192,6 +201,11 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
 
   double _mbps(int bytes, Duration duration) =>
       bytes * 8 / math.max(duration.inMicroseconds, 1);
+
+  void _addSpeedSample(double value) {
+    _speedSamples.add(value);
+    if (_speedSamples.length > 36) _speedSamples.removeAt(0);
+  }
 
   String get _status => switch (_phase) {
     _TestPhase.idle => 'Ready to check your connection',
@@ -281,6 +295,14 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
                 status: _status,
                 color: phaseColor,
                 running: running,
+                samples: _speedSamples,
+              ),
+              const SizedBox(height: 14),
+              _QualityCard(
+                ping: _ping,
+                download: _download,
+                upload: _upload,
+                phase: _phase,
               ),
               const SizedBox(height: 14),
               Row(
@@ -321,6 +343,14 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
               ),
               const SizedBox(height: 17),
               _PhaseTrack(phase: _phase),
+              if (_phase == _TestPhase.done) ...[
+                const SizedBox(height: 12),
+                _ResultFooter(elapsed: _elapsed, timestamp: _startedAt),
+              ],
+              if (_phase == _TestPhase.error) ...[
+                const SizedBox(height: 12),
+                _ErrorCard(message: _error ?? 'An unexpected error occurred.'),
+              ],
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
@@ -369,6 +399,7 @@ class _SpeedHero extends StatelessWidget {
     required this.status,
     required this.color,
     required this.running,
+    required this.samples,
   });
   final _TestPhase phase;
   final double? current;
@@ -376,6 +407,7 @@ class _SpeedHero extends StatelessWidget {
   final String status;
   final Color color;
   final bool running;
+  final List<double> samples;
 
   @override
   Widget build(BuildContext context) {
@@ -457,14 +489,22 @@ class _SpeedHero extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            width: 172,
-            height: 152,
+            width: double.infinity,
+            height: 178,
             child: Stack(
               alignment: Alignment.center,
               children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _SpeedGraphPainter(
+                      samples: samples,
+                      color: const Color(0xFF5EEAD4),
+                    ),
+                  ),
+                ),
                 Container(
-                  width: 122,
-                  height: 122,
+                  width: 132,
+                  height: 132,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.white.withValues(alpha: .045),
@@ -592,6 +632,260 @@ class _PhaseTrack extends StatelessWidget {
             ),
         ],
       ],
+    );
+  }
+}
+
+class _SpeedGraphPainter extends CustomPainter {
+  const _SpeedGraphPainter({required this.samples, required this.color});
+  final List<double> samples;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gridPaint = Paint()
+      ..color = Colors.white.withValues(alpha: .09)
+      ..strokeWidth = 1;
+    for (var i = 1; i < 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+    if (samples.length < 2) return;
+    final maxValue = math.max(samples.reduce(math.max), 1.0);
+    final path = Path();
+    for (var i = 0; i < samples.length; i++) {
+      final point = Offset(
+        size.width * i / (samples.length - 1),
+        size.height - 12 - (samples[i] / maxValue) * (size.height - 24),
+      );
+      if (i == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
+    }
+    final fill = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+      fill,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withValues(alpha: .22), color.withValues(alpha: 0)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SpeedGraphPainter oldDelegate) =>
+      oldDelegate.samples != samples || oldDelegate.color != color;
+}
+
+class _QualityCard extends StatelessWidget {
+  const _QualityCard({
+    required this.ping,
+    required this.download,
+    required this.upload,
+    required this.phase,
+  });
+  final double? ping;
+  final double? download;
+  final double? upload;
+  final _TestPhase phase;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final score = _qualityScore(ping, download, upload);
+    final title = score == null
+        ? 'Connection quality'
+        : score >= 85
+        ? 'Excellent connection'
+        : score >= 65
+        ? 'Good connection'
+        : score >= 40
+        ? 'Fair connection'
+        : 'Needs improvement';
+    final accent = score == null
+        ? colorScheme.primary
+        : score >= 65
+        ? const Color(0xFF0D9488)
+        : const Color(0xFFF59E0B);
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.insights_rounded, size: 19, color: accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (score != null)
+                Text(
+                  '$score/100',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: score == null ? 0 : score / 100,
+              minHeight: 7,
+              backgroundColor: colorScheme.surfaceContainerHighest,
+              color: accent,
+            ),
+          ),
+          const SizedBox(height: 11),
+          Text(
+            _qualityDescription(ping, download, upload, phase),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static int? _qualityScore(double? ping, double? download, double? upload) {
+    if (ping == null && download == null && upload == null) return null;
+    final latency = ping == null ? null : (100 - ping * 1.2).clamp(0, 100);
+    final down = download == null ? null : (download / 1.5).clamp(0, 100);
+    final up = upload == null ? null : (upload / .6).clamp(0, 100);
+    final values = [latency, down, up].whereType<num>().toList();
+    return (values.reduce((a, b) => a + b) / values.length).round();
+  }
+
+  static String _qualityDescription(
+    double? ping,
+    double? download,
+    double? upload,
+    _TestPhase phase,
+  ) {
+    if (ping == null && download == null && upload == null)
+      return 'Run a test to see how your connection handles calls, streaming, and uploads.';
+    if (phase != _TestPhase.done)
+      return 'Quality updates as the test measures latency and transfer speed.';
+    final pingText = ping! < 40
+        ? 'responsive latency'
+        : ping < 100
+        ? 'moderate latency'
+        : 'high latency';
+    final downloadText = download! >= 25
+        ? 'fast downloads'
+        : download >= 5
+        ? 'everyday downloads'
+        : 'slower downloads';
+    final uploadText = upload! >= 10
+        ? 'strong uploads'
+        : upload >= 2
+        ? 'steady uploads'
+        : 'limited upload capacity';
+    return 'Your results show $pingText, $downloadText, and $uploadText.';
+  }
+}
+
+class _ResultFooter extends StatelessWidget {
+  const _ResultFooter({required this.elapsed, required this.timestamp});
+  final Duration? elapsed;
+  final DateTime? timestamp;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final time = timestamp;
+    final elapsedMs = elapsed?.inMilliseconds;
+    return Row(
+      children: [
+        Icon(
+          Icons.check_circle_rounded,
+          size: 16,
+          color: const Color(0xFF0D9488),
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            time == null
+                ? 'Results saved for this session'
+                : 'Completed ${time.toLocal().toString().substring(11, 16)}',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        if (elapsedMs != null)
+          Text(
+            '${(elapsedMs / 1000).toStringAsFixed(1)} sec',
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ErrorCard extends StatelessWidget {
+  const _ErrorCard({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: colors.errorContainer.withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, size: 18, color: colors.error),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.onErrorContainer),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
