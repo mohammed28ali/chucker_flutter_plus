@@ -18,7 +18,5 @@ abstract final class Routes {
   /// Full-screen media preview page.
   static const String mediaPreview = '/media-preview';
 
-  /// Result of resending a captured request.
-  static const String replayResult = '/replay-result';
   static const String requestCompare = '/request-compare';
 }

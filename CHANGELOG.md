@@ -5,7 +5,7 @@
 - Limited JSON body viewing to Tree and Pretty modes and clarified selected tab text.
 - Improved multipart image attachment previews and retained upload data for media requests.
 - Fixed Flutter Material localization lookup in the inspector overlay.
-- Added an explicit, disabled-by-default opt-in before replaying a request.
+- Removed the request replay feature.
 
 ## 1.1.2
 

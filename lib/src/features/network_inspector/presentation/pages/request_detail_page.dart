@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/body_capture.dart';
-import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/request_replay.dart';
 import 'package:chucker_flutter_plus/src/network_logging/curl_command_builder.dart';
 
 import '../../../../core/core.dart';
@@ -77,11 +76,6 @@ class _RequestDetailPageState extends State<RequestDetailPage>
             ),
             actions: [
               IconButton(
-                icon: const Icon(Icons.replay),
-                tooltip: 'Replay request',
-                onPressed: () => _showReplayEditor(t),
-              ),
-              IconButton(
                 icon: const Icon(Icons.share_outlined),
                 tooltip: AppStrings.shareAsCurl,
                 onPressed: () => _shareCurl(t),
@@ -89,10 +83,6 @@ class _RequestDetailPageState extends State<RequestDetailPage>
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert),
                 itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'replay',
-                    child: Text('Replay request'),
-                  ),
                   const PopupMenuItem(
                     value: 'copy_curl',
                     child: Text(AppStrings.copyCurl),
@@ -107,11 +97,7 @@ class _RequestDetailPageState extends State<RequestDetailPage>
                   ),
                 ],
                 onSelected: (v) {
-                  if (v == 'replay') {
-                    _showReplayEditor(t);
-                  } else {
-                    _onAction(v, t);
-                  }
+                  _onAction(v, t);
                 },
               ),
             ],
@@ -175,165 +161,6 @@ class _RequestDetailPageState extends State<RequestDetailPage>
 
   void _shareCurl(NetworkTransaction t) async {
     await SharePlus.instance.share(ShareParams(text: _buildCurl(t)));
-  }
-
-  Future<void> _showReplayEditor(NetworkTransaction transaction) async {
-    final headers = Map<String, TextEditingController>.fromEntries(
-      transaction.requestHeaders.entries.map(
-        (entry) =>
-            MapEntry(entry.key, TextEditingController(text: entry.value)),
-      ),
-    );
-    final body = TextEditingController(text: transaction.rawRequestBody);
-    final url = TextEditingController(text: transaction.uri.toString());
-    final marker = ChuckerFlutterPlus.redactionReplacement;
-    final unsupportedBody =
-        transaction.rawRequestBody?.startsWith(
-          BodyCapture.multipartPreviewPrefix,
-        ) ??
-        false;
-    final replayable = !transaction.requestBodyTruncated && !unsupportedBody;
-    var sendRequestEnabled = false;
-    try {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Replay request?'),
-            content: SizedBox(
-              width: 520,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${transaction.method} ${transaction.uri}'),
-                    const SizedBox(height: 12),
-                    if (transaction.requestBodyTruncated)
-                      const Text(
-                        'The captured request body is truncated; replay is disabled.',
-                      ),
-                    if (unsupportedBody)
-                      const Text(
-                        'Multipart bodies cannot be reconstructed from this capture; replay is disabled.',
-                      ),
-                    if (headers.values.any(
-                          (c) => ChuckerFlutterPlus.containsRedactionMarker(
-                            c.text,
-                            marker,
-                          ),
-                        ) ||
-                        ChuckerFlutterPlus.containsRedactionMarker(
-                          body.text,
-                          marker,
-                        ) ||
-                        _containsMarkerInUrl(url.text, marker))
-                      const Text(
-                        'Replace or remove redaction markers in the URL, headers, or body before sending. Markers are never sent.',
-                      ),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: sendRequestEnabled,
-                      onChanged: (enabled) => setDialogState(
-                        () => sendRequestEnabled = enabled ?? false,
-                      ),
-                      title: const Text('Enable sending this request'),
-                      controlAffinity: ListTileControlAffinity.leading,
-                    ),
-                    TextField(
-                      controller: url,
-                      decoration: const InputDecoration(labelText: 'URL'),
-                      onChanged: (_) => setDialogState(() {}),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Headers',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    for (final entry in headers.entries)
-                      TextField(
-                        controller: entry.value,
-                        decoration: InputDecoration(labelText: entry.key),
-                        onChanged: (_) => setDialogState(() {}),
-                      ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: body,
-                      minLines: 2,
-                      maxLines: 8,
-                      decoration: const InputDecoration(
-                        labelText: 'Request body',
-                      ),
-                      enabled: replayable,
-                      onChanged: (_) => setDialogState(() {}),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton.icon(
-                onPressed: replayable && sendRequestEnabled
-                    ? () => Navigator.of(dialogContext).pop(true)
-                    : null,
-                icon: const Icon(Icons.send),
-                label: const Text('Send request'),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (confirmed != true || !mounted) return;
-      final sanitizedHeaders = <String, String>{};
-      for (final entry in headers.entries) {
-        final value = entry.value.text;
-        if (value.isNotEmpty &&
-            !ChuckerFlutterPlus.containsRedactionMarker(value, marker)) {
-          sanitizedHeaders[entry.key] = value;
-        }
-      }
-      if (_containsMarkerInUrl(url.text, marker) ||
-          ChuckerFlutterPlus.containsRedactionMarker(body.text, marker) ||
-          headers.values.any(
-            (controller) => ChuckerFlutterPlus.containsRedactionMarker(
-              controller.text,
-              marker,
-            ),
-          ) ||
-          sanitizedHeaders.values.any((value) => value.contains(marker))) {
-        throw ArgumentError(
-          'Replace or remove every redaction marker before replaying.',
-        );
-      }
-      final result = await const RequestReplay().send(
-        transaction,
-        headers: sanitizedHeaders,
-        body: body.text.isEmpty ? null : body.text,
-        uri: Uri.parse(url.text),
-        redactionReplacement: marker,
-      );
-      if (mounted) {
-        context.pushNamed(Routes.replayResult, arguments: result);
-      }
-    } catch (error) {
-      if (mounted) context.errorSnackBar('Replay failed: $error');
-    } finally {
-      for (final controller in headers.values) {
-        controller.dispose();
-      }
-      body.dispose();
-      url.dispose();
-    }
-  }
-
-  bool _containsMarkerInUrl(String value, String marker) {
-    final uri = Uri.tryParse(value);
-    return uri != null &&
-        ChuckerFlutterPlus.uriContainsRedactionMarker(uri, marker);
   }
 
   void _onAction(String action, NetworkTransaction t) async {
