@@ -440,7 +440,7 @@ class _FiltersRow extends StatelessWidget {
             ('3xx', InspectorColors.status3xx),
             ('4xx', InspectorColors.status4xx),
             ('5xx', InspectorColors.status5xx),
-          ].map((entry) {
+          ].where((entry) => !errorsOnly || entry.$1 != '2xx').map((entry) {
             final label = entry.$1;
             final color = entry.$2;
             final key = label == AppStrings.filterAll
