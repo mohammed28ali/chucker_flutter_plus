@@ -46,13 +46,16 @@ class InspectorSettingsStore extends ValueNotifier<InspectorSettings> {
   InspectorSettingsStore() : super(const InspectorSettings());
   static const _boxName = 'chucker_flutter_plus_settings';
   Box<Map>? _box;
+  bool hasSavedSettings = false;
   Future<Box<Map>> get _open async {
     await ChuckerHive.initialize();
     return _box ??= await Hive.openBox<Map>(_boxName);
   }
 
   Future<void> load() async {
-    final p = (await _open).get('settings') ?? const <String, dynamic>{};
+    final box = await _open;
+    hasSavedSettings = box.containsKey('settings');
+    final p = box.get('settings') ?? const <String, dynamic>{};
     value = InspectorSettings(
       inAppBanner: p['banner'] as bool? ?? true,
       systemNotifications: p['system'] as bool? ?? true,
@@ -79,5 +82,4 @@ class InspectorSettingsStore extends ValueNotifier<InspectorSettings> {
       'max': next.maximumEntries,
     });
   }
-
 }

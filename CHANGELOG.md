@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1
+
+- Unified the package barrels on the shared logger API and made legacy adapter entry points re-export it.
+- Serialized history writes, retained truncation flags, enforced UTF-8 byte limits, and added per-request and batch deletion.
+- Streamed `package:http` responses to callers while retaining a bounded capture; recording no longer blocks Dio responses.
+- Redacted sensitive URL query parameters, multipart fields, and form-encoded fields; replay rejects unresolved markers.
+- Shared shell-safe cURL generation, preserved saved inspector settings and retention, and captured image dimensions.
+- Updated video playback and capture documentation, including the limits for authenticated media URLs.
+
 ## 1.1.0
 
 - Added a performance dashboard with latency distribution, request volume, status breakdown, success rate, response data totals, and call count ratio bars by method and host.

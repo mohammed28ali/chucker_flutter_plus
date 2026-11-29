@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/body_capture.dart';
 import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/request_replay.dart';
+import 'package:chucker_flutter_plus/src/network_logging/curl_command_builder.dart';
 
 import '../../../../core/core.dart';
 import '../../domain/entities/network_transaction.dart';
@@ -184,6 +185,8 @@ class _RequestDetailPageState extends State<RequestDetailPage>
       ),
     );
     final body = TextEditingController(text: transaction.rawRequestBody);
+    final url = TextEditingController(text: transaction.uri.toString());
+    final marker = ChuckerFlutterPlus.redactionReplacement;
     final unsupportedBody =
         transaction.rawRequestBody?.startsWith(
           BodyCapture.multipartPreviewPrefix,
@@ -213,10 +216,25 @@ class _RequestDetailPageState extends State<RequestDetailPage>
                       const Text(
                         'Multipart bodies cannot be reconstructed from this capture; replay is disabled.',
                       ),
-                    if (headers.values.any((c) => c.text == '██REDACTED██'))
+                    if (headers.values.any(
+                          (c) => ChuckerFlutterPlus.containsRedactionMarker(
+                            c.text,
+                            marker,
+                          ),
+                        ) ||
+                        ChuckerFlutterPlus.containsRedactionMarker(
+                          body.text,
+                          marker,
+                        ) ||
+                        _containsMarkerInUrl(url.text, marker))
                       const Text(
-                        'Redacted headers are blanked. Add valid values if the server requires them.',
+                        'Replace or remove redaction markers in the URL, headers, or body before sending. Markers are never sent.',
                       ),
+                    TextField(
+                      controller: url,
+                      decoration: const InputDecoration(labelText: 'URL'),
+                      onChanged: (_) => setDialogState(() {}),
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       'Headers',
@@ -263,14 +281,30 @@ class _RequestDetailPageState extends State<RequestDetailPage>
       final sanitizedHeaders = <String, String>{};
       for (final entry in headers.entries) {
         final value = entry.value.text;
-        if (value.isNotEmpty && value != '██REDACTED██') {
+        if (value.isNotEmpty &&
+            !ChuckerFlutterPlus.containsRedactionMarker(value, marker)) {
           sanitizedHeaders[entry.key] = value;
         }
+      }
+      if (_containsMarkerInUrl(url.text, marker) ||
+          ChuckerFlutterPlus.containsRedactionMarker(body.text, marker) ||
+          headers.values.any(
+            (controller) => ChuckerFlutterPlus.containsRedactionMarker(
+              controller.text,
+              marker,
+            ),
+          ) ||
+          sanitizedHeaders.values.any((value) => value.contains(marker))) {
+        throw ArgumentError(
+          'Replace or remove every redaction marker before replaying.',
+        );
       }
       final result = await const RequestReplay().send(
         transaction,
         headers: sanitizedHeaders,
         body: body.text.isEmpty ? null : body.text,
+        uri: Uri.parse(url.text),
+        redactionReplacement: marker,
       );
       if (mounted) {
         context.pushNamed(Routes.replayResult, arguments: result);
@@ -282,7 +316,14 @@ class _RequestDetailPageState extends State<RequestDetailPage>
         controller.dispose();
       }
       body.dispose();
+      url.dispose();
     }
+  }
+
+  bool _containsMarkerInUrl(String value, String marker) {
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        ChuckerFlutterPlus.uriContainsRedactionMarker(uri, marker);
   }
 
   void _onAction(String action, NetworkTransaction t) async {
@@ -313,11 +354,18 @@ class _RequestDetailPageState extends State<RequestDetailPage>
   }
 
   String _buildCurl(NetworkTransaction t) {
-    final headers = t.requestHeaders.entries
-        .map((e) => "-H '${e.key}: ${e.value}'")
-        .join(' ');
-    final data = t.rawRequestBody != null ? "--data '${t.rawRequestBody}'" : '';
-    return "curl -X ${t.method} $headers $data '${t.uri}'";
+    return CurlCommandBuilder.build(
+      method: t.method,
+      url: ChuckerFlutterPlus.redactUri(t.uri),
+      headers: ChuckerFlutterPlus.redactHeaders(t.requestHeaders),
+      body: ChuckerFlutterPlus.redactBody(
+        t.rawRequestBody,
+        contentType: t.requestHeaders.entries
+            .where((entry) => entry.key.toLowerCase() == 'content-type')
+            .map((entry) => entry.value)
+            .firstOrNull,
+      ),
+    );
   }
 }
 

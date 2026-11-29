@@ -20,6 +20,13 @@ class NetworkTransactionLocalDataSource {
   final List<int>? encryptionKey;
   final Future<void> Function()? initializeHive;
   LazyBox<NetworkTransactionModel>? _box;
+  Future<void> _writes = Future<void>.value();
+
+  Future<T> _queued<T>(Future<T> Function() operation) {
+    final result = _writes.then((_) => operation());
+    _writes = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
+  }
 
   Future<LazyBox<NetworkTransactionModel>> get _open async {
     if (!ChuckerHive.initialized) {
@@ -48,15 +55,29 @@ class NetworkTransactionLocalDataSource {
   }
 
   Future<void> writeAll(List<NetworkTransactionModel> transactions) async {
-    final box = await _open;
-    await box.clear();
-    for (final transaction in transactions) {
-      await box.put(transaction.id, _truncate(transaction));
-    }
+    await _queued(() async {
+      final box = await _open;
+      final ids = transactions.map((e) => e.id).toSet();
+      for (final key in box.keys.toList()) {
+        if (!ids.contains(key)) await box.delete(key);
+      }
+      for (final transaction in transactions) {
+        await box.put(transaction.id, _truncate(transaction));
+      }
+    });
   }
 
-  Future<void> clear() async => (await _open).clear();
+  Future<void> put(NetworkTransactionModel transaction) => _queued(() async {
+    await (await _open).put(transaction.id, _truncate(transaction));
+  });
+
+  Future<void> delete(String id) => _queued(() async {
+    await (await _open).delete(id);
+  });
+
+  Future<void> clear() => _queued(() async => (await _open).clear());
   Future<void> close() async {
+    await _writes;
     await _box?.close();
     _box = null;
   }
@@ -77,8 +98,8 @@ class NetworkTransactionLocalDataSource {
       ...value.toJson(),
       'rawRequestBody': request.$1,
       'rawResponseBody': response.$1,
-      'requestBodyTruncated': request.$2,
-      'responseBodyTruncated': response.$2,
+      'requestBodyTruncated': value.requestBodyTruncated || request.$2,
+      'responseBodyTruncated': value.responseBodyTruncated || response.$2,
     });
   }
 
@@ -101,7 +122,12 @@ class NetworkTransactionLocalDataSource {
     if (value == null || utf8.encode(value).length <= maximumBodyBytes) {
       return (value, false);
     }
-    return (value.substring(0, value.length.clamp(0, maximumBodyBytes)), true);
+    final bytes = utf8.encode(value);
+    var end = maximumBodyBytes;
+    while (end > 0 && (bytes[end] & 0xC0) == 0x80) {
+      end--;
+    }
+    return (utf8.decode(bytes.sublist(0, end), allowMalformed: false), true);
   }
 }
 

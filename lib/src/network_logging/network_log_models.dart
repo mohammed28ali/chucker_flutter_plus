@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'redaction_defaults.dart';
 
 /// Marker for disabling logging on a single Chopper request via its [tag].
 class NetworkLoggerDisabled {
@@ -14,9 +15,11 @@ class NetworkRequestLog {
     this.body,
     DateTime? startedAt,
     this.id,
-    this.loggingDisabled = false,
+    bool loggingDisabled = false,
+    bool? enabled,
     this.multipartParts = const [],
-  }) : headers = Map.unmodifiable(headers),
+  }) : loggingDisabled = loggingDisabled || enabled == false,
+       headers = Map.unmodifiable(headers),
        startedAt = startedAt ?? DateTime.now();
 
   final String? id;
@@ -26,47 +29,52 @@ class NetworkRequestLog {
   final Object? body;
   final DateTime startedAt;
   final bool loggingDisabled;
+  bool get enabled => !loggingDisabled;
   final List<NetworkMultipartPart> multipartParts;
 }
 
 /// Response details paired with their normalized request.
 class NetworkResponseLog {
   const NetworkResponseLog({
-    required this.request,
+    this.request,
     required this.statusCode,
     this.headers = const {},
     this.body,
     this.completedAt,
   });
-  final NetworkRequestLog request;
+  final NetworkRequestLog? request;
   final int statusCode;
   final Map<String, Object?> headers;
   final Object? body;
   final DateTime? completedAt;
-  Duration get duration =>
-      (completedAt ?? DateTime.now()).difference(request.startedAt);
+  Duration get duration => request == null
+      ? Duration.zero
+      : (completedAt ?? DateTime.now()).difference(request!.startedAt);
 }
 
 /// Failure details paired with their normalized request.
 class NetworkErrorLog {
   const NetworkErrorLog({
-    required this.request,
-    required this.error,
+    this.request,
+    Object? error,
+    String? message,
     this.type,
     this.statusCode,
     this.headers = const {},
     this.body,
     this.completedAt,
-  });
-  final NetworkRequestLog request;
+  }) : error = error ?? message ?? 'Unknown network error';
+  final NetworkRequestLog? request;
   final Object error;
   final String? type;
   final int? statusCode;
   final Map<String, Object?> headers;
   final Object? body;
   final DateTime? completedAt;
-  Duration get duration =>
-      (completedAt ?? DateTime.now()).difference(request.startedAt);
+  String get message => error.toString();
+  Duration get duration => request == null
+      ? Duration.zero
+      : (completedAt ?? DateTime.now()).difference(request!.startedAt);
 }
 
 /// Metadata for a multipart field or file without exposing client types.
@@ -74,13 +82,15 @@ class NetworkMultipartPart {
   const NetworkMultipartPart({
     required this.name,
     this.value,
-    this.fileName,
+    String? fileName,
+    String? filename,
     this.contentType,
     this.length,
-  });
+  }) : fileName = fileName ?? filename;
   final String name;
   final Object? value;
   final String? fileName;
+  String? get filename => fileName;
   final String? contentType;
   final int? length;
 }
@@ -102,22 +112,8 @@ class NetworkLogConfig {
     this.logCurlCommand = true,
     this.maxBodyLength = 4000,
     this.slowRequestThreshold = const Duration(seconds: 3),
-    this.sensitiveHeaders = const {
-      'authorization',
-      'cookie',
-      'set-cookie',
-      'x-api-key',
-      'api-key',
-    },
-    this.sensitiveJsonKeys = const {
-      'password',
-      'token',
-      'access_token',
-      'refresh_token',
-      'secret',
-      'authorization',
-      'api_key',
-    },
+    this.sensitiveHeaders = RedactionDefaults.headers,
+    this.sensitiveJsonKeys = RedactionDefaults.bodyKeys,
     this.requestColor = '\x1B[36m',
     this.responseColor = '\x1B[32m',
     this.errorColor = '\x1B[31m',

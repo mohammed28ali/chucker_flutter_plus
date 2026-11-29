@@ -13,6 +13,13 @@ class NetworkTransactionRepositoryImpl implements NetworkTransactionRepository {
   final NetworkTransactionLocalDataSource _localDataSource;
   final int maximumEntries;
   final Duration? retention;
+  Future<void> _writes = Future<void>.value();
+
+  Future<T> _queued<T>(Future<T> Function() action) {
+    final result = _writes.then((_) => action());
+    _writes = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
+  }
 
   @override
   Future<List<NetworkTransaction>> getAll() async {
@@ -22,21 +29,32 @@ class NetworkTransactionRepositoryImpl implements NetworkTransactionRepository {
   }
 
   @override
-  Future<void> save(NetworkTransaction transaction) async {
+  Future<void> save(NetworkTransaction transaction) => _queued(() async {
     if (maximumEntries <= 0) return;
-    final transactions = (await _localDataSource.readAll()).toList();
-    transactions.add(NetworkTransactionModel.fromEntity(transaction));
-    transactions.sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    await _localDataSource.writeAll(
-      _prune(transactions).take(maximumEntries).toList(),
-    );
-  }
+    await _localDataSource.put(NetworkTransactionModel.fromEntity(transaction));
+    final transactions = (await _localDataSource.readAll())
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    final retained = _prune(transactions).take(maximumEntries).toSet();
+    for (final item in transactions) {
+      if (!retained.contains(item)) await _localDataSource.delete(item.id);
+    }
+  });
 
   @override
-  Future<void> clear() => _localDataSource.clear();
+  Future<void> delete(String id) => _queued(() => _localDataSource.delete(id));
 
   @override
-  Future<void> dispose() => _localDataSource.close();
+  Future<void> deleteMany(Iterable<String> ids) => _queued(() async {
+    for (final id in ids.toSet()) {
+      await _localDataSource.delete(id);
+    }
+  });
+
+  @override
+  Future<void> clear() => _queued(_localDataSource.clear);
+
+  @override
+  Future<void> dispose() => _queued(_localDataSource.close);
 
   List<NetworkTransactionModel> _prune(List<NetworkTransactionModel> values) {
     final limit = retention;

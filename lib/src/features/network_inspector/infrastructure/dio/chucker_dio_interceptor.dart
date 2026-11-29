@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
 import '../../domain/entities/network_transaction.dart';
@@ -14,32 +16,33 @@ class ChuckerDioInterceptor extends Interceptor {
   }
 
   @override
-  Future<void> onResponse(
+  void onResponse(
     Response<dynamic> response,
     ResponseInterceptorHandler handler,
-  ) async {
-    await _recordResponse(response);
+  ) {
     handler.next(response);
+    unawaited(_recordResponse(response).catchError((Object _) {}));
   }
 
   @override
-  Future<void> onError(
-    DioException err,
-    ErrorInterceptorHandler handler,
-  ) async {
-    await _recordError(err);
+  void onError(DioException err, ErrorInterceptorHandler handler) {
     handler.next(err);
+    unawaited(_recordError(err).catchError((Object _) {}));
   }
 
   Future<void> _recordResponse(Response<dynamic> response) async {
     final request = response.requestOptions;
+    final dimensions = await BodyCapture.imageDimensions(
+      response.data,
+      response.headers.value('content-type'),
+    );
     _record(
       NetworkTransaction(
         id: _id(request),
         startedAt: _startedAt(request),
         completedAt: DateTime.now(),
         method: request.method,
-        uri: request.uri,
+        uri: ChuckerFlutterPlus.redactUri(request.uri),
         statusCode: response.statusCode,
         requestHeaders: ChuckerFlutterPlus.redactHeaders(
           _requestHeaders(request.headers),
@@ -49,6 +52,7 @@ class ChuckerDioInterceptor extends Interceptor {
         ),
         rawRequestBody: ChuckerFlutterPlus.redactBody(
           await BodyCapture.multipartBody(request.data),
+          contentType: request.contentType,
         ),
         rawResponseBody: ChuckerFlutterPlus.redactBody(
           BodyCapture.responseRaw(
@@ -62,6 +66,8 @@ class ChuckerDioInterceptor extends Interceptor {
         ),
         responseBodySize: _responseSize(response),
         contentType: response.headers.value('content-type'),
+        imageWidth: dimensions.$1,
+        imageHeight: dimensions.$2,
       ),
     );
   }
@@ -75,7 +81,7 @@ class ChuckerDioInterceptor extends Interceptor {
         startedAt: _startedAt(request),
         completedAt: DateTime.now(),
         method: request.method,
-        uri: request.uri,
+        uri: ChuckerFlutterPlus.redactUri(request.uri),
         statusCode: response?.statusCode,
         requestHeaders: ChuckerFlutterPlus.redactHeaders(
           _requestHeaders(request.headers),
@@ -85,6 +91,7 @@ class ChuckerDioInterceptor extends Interceptor {
             : ChuckerFlutterPlus.redactHeaders(_headers(response.headers)),
         rawRequestBody: ChuckerFlutterPlus.redactBody(
           await BodyCapture.multipartBody(request.data),
+          contentType: request.contentType,
         ),
         rawResponseBody: response == null
             ? null

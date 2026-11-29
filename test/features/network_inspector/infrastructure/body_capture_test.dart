@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/body_capture.dart';
+import 'package:chucker_flutter_plus/chucker_flutter_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,4 +69,46 @@ void main() {
     );
     expect(entries.single.containsKey('base64'), isFalse);
   });
+
+  test('redacts sensitive multipart field values in the preview', () async {
+    final form = FormData()
+      ..fields.addAll([
+        const MapEntry('api_key', 'do-not-store'),
+        const MapEntry('description', 'safe'),
+      ]);
+
+    final rawPreview = await BodyCapture.multipartBody(form);
+    final preview = ChuckerFlutterPlus.redactBody(rawPreview);
+    final entries =
+        jsonDecode(
+              preview!.substring(BodyCapture.multipartPreviewPrefix.length),
+            )
+            as List<dynamic>;
+    final apiKey = entries.firstWhere((entry) => entry['name'] == 'api_key');
+
+    expect(apiKey['value'], ChuckerFlutterPlus.redactionReplacement);
+  });
+
+  test(
+    'redacts URL encoded secret fields and sensitive URL query parameters',
+    () {
+      expect(
+        ChuckerFlutterPlus.redactBody(
+          'api_key=secret&keep=hello+world',
+          contentType: 'application/x-www-form-urlencoded',
+        ),
+        contains(
+          'api_key=${Uri.encodeQueryComponent(ChuckerFlutterPlus.redactionReplacement)}',
+        ),
+      );
+      final uri = ChuckerFlutterPlus.redactUri(
+        Uri.parse('https://example.test/items?access_token=secret&keep=ok'),
+      );
+      expect(
+        uri.queryParameters['access_token'],
+        ChuckerFlutterPlus.redactionReplacement,
+      );
+      expect(uri.queryParameters['keep'], 'ok');
+    },
+  );
 }

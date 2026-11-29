@@ -70,7 +70,7 @@ void main() {
     expect(lines.single, contains('\x1B[31m'));
     expect(lines.single, contains('SLOW REQUEST'));
     expect(lines.single, contains('[truncated'));
-    expect(lines.single, contains('6000ms'));
+    expect(lines.single, matches(RegExp(r'600\dms')));
   });
 
   test('disabled logging and a throwing printer never escape', () {

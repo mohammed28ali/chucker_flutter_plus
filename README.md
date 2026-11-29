@@ -85,8 +85,10 @@ final client = ChuckerHttpClient(http.Client());
 final response = await client.get(Uri.parse('https://example.com/items'));
 ```
 
-`ChuckerHttpClient` buffers each response before returning it so the inspector
-can save the response body, then returns the response bytes to the caller.
+`ChuckerHttpClient` returns the response stream immediately while forwarding
+each chunk to the caller. It retains at most 1 MiB for inspector capture; larger
+responses are marked truncated in history. Streamed downloads and SSE responses
+are not buffered before delivery.
 
 The inspector, local history, request capture, and console logger support
 Android, iOS, Linux, macOS, and Windows. The package requires Flutter 3.44 or
@@ -128,11 +130,10 @@ length is absent, Chucker falls back to the observed body size.
 Gzip usually saves network transfer for text and JSON, at the cost of CPU time
 to compress and decompress. It usually adds little benefit for already
 compressed formats such as JPEG, PNG, MP4, or ZIP. Chucker adds its own cost
-when capture is enabled: it reads response bodies for inspection, and
-`ChuckerHttpClient` buffers the full response before returning it. This can
-increase memory use and response latency for large downloads or streaming
-endpoints. Media preview data is retained only up to 1 MiB; this storage limit
-does not limit the response delivered to your app.
+when capture is enabled: it observes response bodies and retains at most 1 MiB
+per response. This bounded copy does not limit the response delivered to your
+app. `ChuckerHttpClient` starts delivering streamed responses without waiting
+for the stream to finish.
 
 ### Open the inspector
 
@@ -205,12 +206,13 @@ pass your own compatible endpoints with `downloadUrl`, `uploadUrl`, and
 ### Image and video responses
 
 Responses with an `image/*` or `video/*` content type get a Media tab. Images
-are previewable and can be opened larger by tapping the preview. The tab shows
-the response content type and size. Video responses show a media card with
-their content type and size; inline video playback is not currently available.
-Media bodies up to 1 MiB are retained for previews. Larger media bodies are
-omitted from local history and marked as truncated, while the recorded response
-size remains available.
+are previewable and can be opened larger by tapping the preview. Video responses
+play inline from their URL when the URL is directly accessible. Playback does
+not reuse captured authentication headers: those values are redacted before
+storage, and the video player does not attach request headers. Auth-protected or
+signed URLs with redacted query values may therefore fail to play. Media bodies
+up to 1 MiB are retained for previews. Larger media bodies are truncated in
+history while the recorded response size remains available.
 
 ## Notifications
 
@@ -343,8 +345,9 @@ Inspector capture is enabled in debug builds by default. Set
 `ChuckerFlutterPlus.configure(enableOnRelease: true)`, to enable capture in
 release builds. Set `maximumEntries` and `retention` to bound local history.
 
-Request headers are redacted before storage. The defaults cover `Authorization`,
-`Cookie`, and `Set-Cookie`; configure additional headers with `redactHeaders`:
+Request headers are redacted before storage. Defaults include `Authorization`,
+`Cookie`, `Set-Cookie`, `x-api-key`, and `api-key`; configure additional headers
+with `redactHeaders`:
 
 ```dart
 await ChuckerFlutterPlus.initialize(
@@ -352,8 +355,9 @@ await ChuckerFlutterPlus.initialize(
 );
 ```
 
-Sensitive JSON keys in request and response bodies are redacted before they are
-stored too. Customize both rules and the replacement marker at initialization:
+Sensitive JSON keys, sensitive URL query parameters, multipart field values,
+and x-www-form-urlencoded request fields are redacted before storage. Customize
+the header and body rules and replacement marker at initialization:
 
 ```dart
 await ChuckerFlutterPlus.initialize(
@@ -368,8 +372,9 @@ await ChuckerFlutterPlus.initialize(
 `InspectorConfig` exposes the same `redactHeaders`, `redactBodyKeys`, and
 `redactionReplacement` options for configuration-object setup. Key matching is
 case and punctuation insensitive, including nested JSON objects and lists.
-Non-JSON text bodies are kept as captured because their structure cannot be
-reliably inspected. Multipart previews retain their existing capture behavior.
+Unstructured non-JSON text bodies are kept as captured because their structure
+cannot be reliably inspected. Multipart file bytes are not interpreted as
+text; field values are redacted in the stored preview.
 
 Request and response bodies are stored for inspection. Review the data your app
 sends before enabling capture or console logging in production.

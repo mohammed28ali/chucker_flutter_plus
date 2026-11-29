@@ -2,6 +2,18 @@ import 'package:chucker_flutter_plus/chucker_flutter_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('cURL builder safely quotes single quotes in headers and body', () {
+    final command = CurlCommandBuilder.build(
+      method: 'POST',
+      url: Uri.parse('https://example.test/path'),
+      headers: const {'x-note': "it's safe"},
+      body: "owner's data",
+    );
+
+    expect(command, contains("'x-note: it'\\''s safe'"));
+    expect(command, contains("'owner'\\''s data'"));
+  });
+
   test('redacts sensitive headers and nested JSON keys', () {
     final redactor = LogRedactor();
     expect(

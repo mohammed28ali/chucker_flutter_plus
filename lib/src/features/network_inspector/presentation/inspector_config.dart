@@ -1,4 +1,5 @@
 import '../infrastructure/notifications/chucker_notification_service.dart';
+import '../../../network_logging/redaction_defaults.dart';
 import 'inspector_settings.dart';
 
 /// Notification and capture options for [Inspector.init].
@@ -12,16 +13,9 @@ class InspectorConfig {
     this.inAppNotificationPosition = BannerPosition.top,
     this.notifyOnlyOnError = false,
     this.maximumEntries = 100,
-    this.redactHeaders = const {'authorization', 'cookie', 'set-cookie'},
-    this.redactBodyKeys = const {
-      'password',
-      'token',
-      'access_token',
-      'refresh_token',
-      'secret',
-      'api_key',
-    },
-    this.redactionReplacement = '██REDACTED██',
+    this.redactHeaders = RedactionDefaults.headers,
+    this.redactBodyKeys = RedactionDefaults.bodyKeys,
+    this.redactionReplacement = RedactionDefaults.inspectorReplacement,
     this.androidNotificationIcon =
         ChuckerNotificationService.defaultAndroidIcon,
   });
@@ -55,6 +49,9 @@ class InspectorConfig {
     BannerPosition? inAppNotificationPosition,
     bool? notifyOnlyOnError,
     int? maximumEntries,
+    Set<String>? redactHeaders,
+    Set<String>? redactBodyKeys,
+    String? redactionReplacement,
     String? androidNotificationIcon,
   }) => InspectorConfig(
     enableOnRelease: enableOnRelease ?? this.enableOnRelease,
@@ -69,6 +66,9 @@ class InspectorConfig {
         inAppNotificationPosition ?? this.inAppNotificationPosition,
     notifyOnlyOnError: notifyOnlyOnError ?? this.notifyOnlyOnError,
     maximumEntries: maximumEntries ?? this.maximumEntries,
+    redactHeaders: redactHeaders ?? this.redactHeaders,
+    redactBodyKeys: redactBodyKeys ?? this.redactBodyKeys,
+    redactionReplacement: redactionReplacement ?? this.redactionReplacement,
     androidNotificationIcon:
         androidNotificationIcon ?? this.androidNotificationIcon,
   );

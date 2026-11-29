@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import 'log_redactor.dart';
 import 'network_log_models.dart';
+import 'curl_command_builder.dart';
 
 typedef NetworkLogPrinter = void Function(String message);
 
@@ -48,11 +49,19 @@ class NetworkLogger {
     printer(b.toString());
   });
 
-  void logResponse(NetworkResponseLog response) => _safe(() {
-    if (!_enabled || response.request.loggingDisabled || !config.logResponses) {
+  void logResponse(
+    Object value, [
+    NetworkResponseLog? legacyResponse,
+    Duration? legacyDuration,
+  ]) => _safe(() {
+    final response = value is NetworkResponseLog ? value : legacyResponse;
+    final request = value is NetworkRequestLog ? value : response?.request;
+    if (response == null || request == null) return;
+    if (!_enabled || request.loggingDisabled || !config.logResponses) {
       return;
     }
     final status = response.statusCode;
+    final duration = legacyDuration ?? response.duration;
     final color = status >= 500
         ? config.errorColor
         : status >= 400
@@ -61,9 +70,9 @@ class NetworkLogger {
         ? '\x1B[36m'
         : config.responseColor;
     final b = StringBuffer(
-      '$color┌─ ${response.request.method} ${response.request.url} [$status] ${response.duration.inMilliseconds}ms\n',
+      '$color┌─ ${request.method} ${request.url} [$status] ${duration.inMilliseconds}ms\n',
     );
-    if (response.duration >= config.slowRequestThreshold) {
+    if (duration >= config.slowRequestThreshold) {
       b.writeln(
         '│ SLOW REQUEST (>${config.slowRequestThreshold.inMilliseconds}ms)',
       );
@@ -80,17 +89,25 @@ class NetworkLogger {
     printer(b.toString());
   });
 
-  void logError(NetworkErrorLog error) => _safe(() {
-    if (!_enabled || error.request.loggingDisabled || !config.logErrors) return;
+  void logError(
+    Object value, [
+    NetworkErrorLog? legacyError,
+    Duration? legacyDuration,
+  ]) => _safe(() {
+    final error = value is NetworkErrorLog ? value : legacyError;
+    final request = value is NetworkRequestLog ? value : error?.request;
+    if (error == null || request == null) return;
+    if (!_enabled || request.loggingDisabled || !config.logErrors) return;
+    final duration = legacyDuration ?? error.duration;
     final b = StringBuffer(
-      '${config.errorColor}┌─ ${error.request.method} ${error.request.url} ERROR ${error.statusCode ?? ''} ${error.duration.inMilliseconds}ms\n',
+      '${config.errorColor}┌─ ${request.method} ${request.url} ERROR ${error.statusCode ?? ''} ${duration.inMilliseconds}ms\n',
     );
     b.writeln('│ ${error.type ?? error.error.runtimeType}: ${error.error}');
     if (config.logResponseHeaders && error.headers.isNotEmpty) {
       b.writeln('│ Headers: ${_json(redactor.redactHeaders(error.headers))}');
     }
     if (config.logErrorBody) b.writeln('│ Body: ${_formatBody(error.body)}');
-    if (error.duration >= config.slowRequestThreshold) {
+    if (duration >= config.slowRequestThreshold) {
       b.writeln(
         '│ SLOW REQUEST (>${config.slowRequestThreshold.inMilliseconds}ms)',
       );
@@ -100,16 +117,7 @@ class NetworkLogger {
   });
 
   String curlCommand(NetworkRequestLog request) {
-    final parts = <String>['curl', '-X', _quote(request.method)];
-    for (final entry in redactor.redactHeaders(request.headers).entries) {
-      parts.addAll(['-H', _quote('${entry.key}: ${entry.value}')]);
-    }
-    if (request.body != null && request.multipartParts.isEmpty) {
-      parts.addAll([
-        '--data-raw',
-        _quote(_bodyString(_redactBody(request.body))),
-      ]);
-    }
+    final multipart = <(String, String)>[];
     for (final part in request.multipartParts) {
       final value =
           redactor.sensitiveJsonKeys.any(
@@ -117,17 +125,23 @@ class NetworkLogger {
           )
           ? redactor.replacement
           : redactor.redactValue(part.value);
-      parts.addAll([
-        '-F',
-        _quote(
-          part.fileName != null
-              ? '${part.name}=@${part.fileName}'
-              : '${part.name}=${value ?? ''}',
-        ),
-      ]);
+      multipart.add((
+        part.name,
+        part.fileName != null ? '@${part.fileName}' : '${value ?? ''}',
+      ));
     }
-    parts.add(_quote(request.url.toString()));
-    return parts.join(' ');
+    final headers = redactor
+        .redactHeaders(request.headers)
+        .map((key, value) => MapEntry(key, '$value'));
+    return CurlCommandBuilder.build(
+      method: request.method,
+      url: request.url,
+      headers: headers,
+      body: request.body == null
+          ? null
+          : _bodyString(_redactBody(request.body)),
+      multipartFields: multipart,
+    );
   }
 
   String _formatBody(Object? value) {
@@ -170,6 +184,4 @@ class NetworkLogger {
       /* Logging must not affect requests. */
     }
   }
-
-  static String _quote(String value) => "'${value.replaceAll("'", "'\\''")}'";
 }

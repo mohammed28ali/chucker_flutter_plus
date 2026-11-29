@@ -14,6 +14,7 @@ import 'inspector_config.dart';
 import 'request_banner.dart';
 import '../../../speed_test/chucker_speed_test.dart';
 import '../../../network_logging/log_redactor.dart';
+import '../../../network_logging/redaction_defaults.dart';
 
 class ChuckerFlutterPlus {
   ChuckerFlutterPlus._();
@@ -24,26 +25,16 @@ class ChuckerFlutterPlus {
   /// Theme override for the inspector overlay. [ThemeMode.system] follows the
   /// host app brightness without inheriting its colors or typography.
   static ThemeMode themeMode = ThemeMode.light;
-  static Set<String> sensitiveHeaders = {
-    'authorization',
-    'cookie',
-    'set-cookie',
-  };
-  static Set<String> sensitiveBodyKeys = const {
-    'password',
-    'token',
-    'access_token',
-    'refresh_token',
-    'secret',
-    'api_key',
-  };
-  static String redactionReplacement = '██REDACTED██';
+  static Set<String> sensitiveHeaders = RedactionDefaults.headers;
+  static Set<String> sensitiveBodyKeys = RedactionDefaults.bodyKeys;
+  static String redactionReplacement = RedactionDefaults.inspectorReplacement;
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
   static final NavigatorObserver navigatorObserver =
       _ChuckerNavigatorObserver();
 
   static ChuckerDependencies _dependencies = ChuckerDependencies.create();
+  static Duration? _configuredRetention;
   static ChuckerDependencies get dependencies => _dependencies;
   static OverlayEntry? _entry;
   static ChuckerNotificationService? _notifications;
@@ -81,30 +72,27 @@ class ChuckerFlutterPlus {
     String notificationChannelName = 'Network inspector',
     String androidNotificationIcon =
         ChuckerNotificationService.defaultAndroidIcon,
-    Set<String> redactHeaders = const {'authorization', 'cookie', 'set-cookie'},
-    Set<String> redactBodyKeys = const {
-      'password',
-      'token',
-      'access_token',
-      'refresh_token',
-      'secret',
-      'api_key',
-    },
-    String redactionReplacement = '██REDACTED██',
+    Set<String> redactHeaders = RedactionDefaults.headers,
+    Set<String> redactBodyKeys = RedactionDefaults.bodyKeys,
+    String redactionReplacement = RedactionDefaults.inspectorReplacement,
     GlobalKey<NavigatorState>? navigatorKey,
     void Function(String? payload)? onUnrecognizedNotificationPayload,
   }) async {
-    configure(
-      maximumEntries: maximumEntries,
-      retention: retention,
-      enableOnRelease: enableOnRelease,
-      redactHeaders: redactHeaders,
-      redactBodyKeys: redactBodyKeys,
-      redactionReplacement: redactionReplacement,
-    );
     await settings.load();
+    final stored = settings.hasSavedSettings ? settings.value : null;
+    final effectiveSettings =
+        stored ??
+        InspectorSettings(
+          inAppBanner: showInAppNotification,
+          systemNotifications: showStatusBarNotification ?? enableNotifications,
+          statusBarWhileForeground: statusBarWhileForeground,
+          bannerDuration: inAppNotificationDuration,
+          bannerPosition: inAppNotificationPosition,
+          onlyErrors: notifyOnlyOnError,
+          maximumEntries: maximumEntries,
+        );
     configure(
-      maximumEntries: settings.value.maximumEntries,
+      maximumEntries: effectiveSettings.maximumEntries,
       retention: retention,
       enableOnRelease: enableOnRelease,
       redactHeaders: redactHeaders,
@@ -116,8 +104,7 @@ class ChuckerFlutterPlus {
         when context.mounted) {
       _banner.bind(context);
     }
-    final showSystemNotifications =
-        showStatusBarNotification ?? enableNotifications;
+    final showSystemNotifications = effectiveSettings.systemNotifications;
     showNotification = showSystemNotifications;
     ChuckerFlutterPlus.notificationChannelName = notificationChannelName;
     if (showSystemNotifications) {
@@ -132,17 +119,7 @@ class ChuckerFlutterPlus {
         androidIcon: androidNotificationIcon,
       );
     }
-    await settings.save(
-      InspectorSettings(
-        inAppBanner: showInAppNotification,
-        systemNotifications: showSystemNotifications,
-        statusBarWhileForeground: statusBarWhileForeground,
-        bannerDuration: inAppNotificationDuration,
-        bannerPosition: inAppNotificationPosition,
-        onlyErrors: notifyOnlyOnError,
-        maximumEntries: maximumEntries,
-      ),
-    );
+    if (!settings.hasSavedSettings) await settings.save(effectiveSettings);
   }
 
   static void configure({
@@ -161,6 +138,7 @@ class ChuckerFlutterPlus {
       );
     }
     showOnRelease = enableOnRelease ?? showOnRelease;
+    if (retention != null) _configuredRetention = retention;
     sensitiveHeaders = (redactHeaders ?? sensitiveHeaders)
         .map((e) => e.toLowerCase())
         .toSet();
@@ -171,7 +149,7 @@ class ChuckerFlutterPlus {
         redactionReplacement ?? ChuckerFlutterPlus.redactionReplacement;
     _dependencies = ChuckerDependencies.create(
       maximumEntries: maximumEntries,
-      retention: retention,
+      retention: _configuredRetention,
     );
   }
 
@@ -183,13 +161,52 @@ class ChuckerFlutterPlus {
         ),
       );
 
-  static String? redactBody(String? body) => BodyCapture.redactBody(
-    body,
-    LogRedactor(
-      sensitiveJsonKeys: sensitiveBodyKeys,
-      replacement: redactionReplacement,
-    ),
-  );
+  static String? redactBody(String? body, {String? contentType}) =>
+      BodyCapture.redactBody(
+        body,
+        LogRedactor(
+          sensitiveJsonKeys: sensitiveBodyKeys,
+          replacement: redactionReplacement,
+        ),
+        contentType: contentType,
+      );
+
+  static Uri redactUri(Uri uri) {
+    final sensitive = {
+      ...sensitiveBodyKeys,
+      ...sensitiveHeaders,
+    }.map(_normalizeKey).toSet();
+    return uri.replace(
+      queryParameters: {
+        for (final entry in uri.queryParametersAll.entries)
+          entry.key: sensitive.contains(_normalizeKey(entry.key))
+              ? redactionReplacement
+              : entry.value,
+      },
+    );
+  }
+
+  static bool uriContainsRedactionMarker(Uri uri, [String? marker]) {
+    final value = marker ?? redactionReplacement;
+    if (uri.toString().contains(value)) return true;
+    return uri.queryParametersAll.values.any(
+      (values) => values.any((item) => item.contains(value)),
+    );
+  }
+
+  static bool containsRedactionMarker(String text, [String? marker]) {
+    final value = marker ?? redactionReplacement;
+    if (text.contains(value)) return true;
+    try {
+      return Uri.decodeComponent(text).contains(value) ||
+          Uri.decodeQueryComponent(text).contains(value);
+    } on FormatException {
+      return false;
+    }
+  }
+
+  static String _normalizeKey(String value) =>
+      value.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
 
   static void showChuckerScreen([BuildContext? context]) =>
       showInspector(context);
@@ -388,6 +405,9 @@ class Inspector {
     ChuckerFlutterPlus.configure(
       maximumEntries: config.maximumEntries,
       enableOnRelease: config.enableOnRelease,
+      redactHeaders: config.redactHeaders,
+      redactBodyKeys: config.redactBodyKeys,
+      redactionReplacement: config.redactionReplacement,
     );
   }
 

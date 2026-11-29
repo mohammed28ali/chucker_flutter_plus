@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
 import '../../../network_logging/log_redactor.dart';
@@ -42,6 +43,28 @@ class BodyCapture {
       return (value as List<int>).length;
     }
     return rawValue == null ? 0 : utf8.encode(rawValue).length;
+  }
+
+  static Future<(int?, int?)> imageDimensions(
+    Object? value,
+    String? contentType,
+  ) async {
+    if (!(contentType?.toLowerCase().startsWith('image/') ?? false) ||
+        value is! List<int>) {
+      return (null, null);
+    }
+    ui.Codec? codec;
+    ui.Image? image;
+    try {
+      codec = await ui.instantiateImageCodec(Uint8List.fromList(value));
+      image = (await codec.getNextFrame()).image;
+      return (image.width, image.height);
+    } on Object {
+      return (null, null);
+    } finally {
+      image?.dispose();
+      codec?.dispose();
+    }
   }
 
   static Future<String?> multipartBody(Object? value) async {
@@ -91,8 +114,53 @@ class BodyCapture {
     ),
   );
 
-  static String? redactBody(String? body, LogRedactor redactor) {
-    if (body == null || body.startsWith(multipartPreviewPrefix)) return body;
+  static String? redactBody(
+    String? body,
+    LogRedactor redactor, {
+    String? contentType,
+  }) {
+    if (body == null) return body;
+    if (body.startsWith(multipartPreviewPrefix)) {
+      try {
+        final entries =
+            jsonDecode(body.substring(multipartPreviewPrefix.length))
+                as List<dynamic>;
+        final redacted = entries.map((entry) {
+          final map = (entry as Map).cast<String, Object?>();
+          if (map['kind'] == 'field') {
+            return {
+              ...map,
+              'value':
+                  (redactor.redactValue({map['name']: map['value']}) as Map)
+                      .cast<String, Object?>()[map['name']],
+            };
+          }
+          return map;
+        }).toList();
+        return '$multipartPreviewPrefix${jsonEncode(redacted)}';
+      } on Object {
+        return body;
+      }
+    }
+    if (contentType?.toLowerCase().contains(
+          'application/x-www-form-urlencoded',
+        ) ??
+        false) {
+      return body
+          .split('&')
+          .map((pair) {
+            final split = pair.indexOf('=');
+            final encodedKey = split < 0 ? pair : pair.substring(0, split);
+            final key = Uri.decodeQueryComponent(encodedKey);
+            final value = split < 0 ? '' : pair.substring(split + 1);
+            final probe = (redactor.redactValue({key: ''}) as Map)[key];
+            final redacted = probe == redactor.replacement
+                ? Uri.encodeQueryComponent(redactor.replacement)
+                : value;
+            return split < 0 ? encodedKey : '$encodedKey=$redacted';
+          })
+          .join('&');
+    }
     try {
       return jsonEncode(redactor.redactValue(jsonDecode(body)));
     } on FormatException {

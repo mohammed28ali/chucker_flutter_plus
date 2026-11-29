@@ -1,22 +1,11 @@
+import 'redaction_defaults.dart';
+import 'dart:convert';
+
 /// Redacts common secrets from headers and nested JSON-like values.
 class LogRedactor {
   const LogRedactor({
-    this.sensitiveHeaders = const {
-      'authorization',
-      'cookie',
-      'set-cookie',
-      'x-api-key',
-      'api-key',
-    },
-    this.sensitiveJsonKeys = const {
-      'password',
-      'token',
-      'access_token',
-      'refresh_token',
-      'secret',
-      'authorization',
-      'api_key',
-    },
+    this.sensitiveHeaders = RedactionDefaults.headers,
+    this.sensitiveJsonKeys = RedactionDefaults.bodyKeys,
     this.replacement = '[REDACTED]',
   });
   final Set<String> sensitiveHeaders;
@@ -29,6 +18,20 @@ class LogRedactor {
           ? replacement
           : redactValue(entry.value),
   };
+
+  Map<String, Object?> headers(Map<String, Object?> input) =>
+      redactHeaders(input);
+
+  Object? body(Object? input) {
+    if (input is String) {
+      try {
+        return redactValue(jsonDecode(input));
+      } on FormatException {
+        return input;
+      }
+    }
+    return redactValue(input);
+  }
 
   Object? redactValue(Object? value) {
     if (value is Map) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chucker_flutter_plus/src/config/theme/inspector_colors.dart';
 import 'package:chucker_flutter_plus/src/core/core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,6 +45,7 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
   _SortMode _sort = _SortMode.newest;
   bool _openedInitial = false;
   final Set<String> _selected = {};
+  final Set<String> _deleted = {};
   bool _selectMode = false;
   bool _compareMode = false;
 
@@ -93,6 +96,7 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
 
   List<NetworkTransaction> _filter(List<NetworkTransaction> all) {
     var list = all.where((t) {
+      if (_deleted.contains(t.id)) return false;
       final q = _query.toLowerCase();
       final matchesQuery =
           q.isEmpty ||
@@ -118,6 +122,19 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
       _SortMode.largest =>
         list..sort((a, b) => b.responseBodySize.compareTo(a.responseBodySize)),
     };
+  }
+
+  Future<void> _deleteRequest(String id) async {
+    try {
+      await widget.dependencies.transactions.delete(id);
+    } catch (error) {
+      if (mounted) context.errorSnackBar('Could not delete request: $error');
+    } finally {
+      if (mounted) {
+        _deleted.remove(id);
+        _reload();
+      }
+    }
   }
 
   void _openDetail(BuildContext context, NetworkTransaction t) {
@@ -245,7 +262,8 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
                               _selected.add(t.id);
                             }),
                             onDelete: () async {
-                              // TODO: implement per-item delete when repo supports it
+                              setState(() => _deleted.add(t.id));
+                              unawaited(_deleteRequest(t.id));
                             },
                           );
                         },
@@ -354,10 +372,12 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
         icon: const Icon(Icons.delete_outline),
         tooltip: AppStrings.deleteSelected,
         onPressed: () async {
-          // TODO: implement batch delete when repo supports per-item delete
+          final ids = _selected.toList();
+          await widget.dependencies.transactions.deleteMany(ids);
           setState(() {
             _selectMode = false;
             _selected.clear();
+            _future = widget.dependencies.transactions.getAll();
           });
         },
       ),
