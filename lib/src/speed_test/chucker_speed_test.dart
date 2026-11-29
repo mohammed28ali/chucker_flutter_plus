@@ -214,7 +214,7 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
       _TestPhase.latency => _ping,
       _TestPhase.download => _liveSpeed ?? _download,
       _TestPhase.upload => _liveSpeed ?? _upload,
-      _TestPhase.done => _upload,
+      _TestPhase.done => _download,
       _ => null,
     };
     final currentUnit = _phase == _TestPhase.latency ? 'ms' : 'Mbps';
@@ -290,7 +290,7 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
                       label: 'PING',
                       value: _ping == null
                           ? '—'
-                          : '${_ping!.toStringAsFixed(0)} ms',
+                          : '${_ping!.toStringAsFixed(1)} ms',
                       icon: Icons.graphic_eq_rounded,
                       accent: const Color(0xFF3B82F6),
                     ),
@@ -301,7 +301,7 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
                       label: 'DOWNLOAD',
                       value: _download == null
                           ? '—'
-                          : '${_download!.toStringAsFixed(1)} Mbps',
+                          : '${_download!.toStringAsFixed(2)} Mbps',
                       icon: Icons.south_rounded,
                       accent: const Color(0xFF10B981),
                     ),
@@ -312,7 +312,7 @@ class _SpeedTestPageState extends State<_SpeedTestPage> {
                       label: 'UPLOAD',
                       value: _upload == null
                           ? '—'
-                          : '${_upload!.toStringAsFixed(1)} Mbps',
+                          : '${_upload!.toStringAsFixed(2)} Mbps',
                       icon: Icons.north_rounded,
                       accent: const Color(0xFF8B5CF6),
                     ),
@@ -380,6 +380,7 @@ class _SpeedHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final speed = current;
+    final valueText = speed == null ? '—' : speed.toStringAsFixed(2);
     final activePhase = switch (phase) {
       _TestPhase.latency => 'LATENCY',
       _TestPhase.download => 'DOWNLOAD',
@@ -475,19 +476,21 @@ class _SpeedHero extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        speed == null ? '—' : speed.toStringAsFixed(1),
-                        style: const TextStyle(
+                        valueText,
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 38,
+                          fontSize: valueText.length > 6 ? 31 : 38,
                           height: 1,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -1.5,
                         ),
+                        maxLines: 1,
+                        softWrap: false,
                       ),
                       const SizedBox(height: 5),
                       Text(
                         phase == _TestPhase.done
-                            ? 'UPLOAD • Mbps'
+                            ? 'DOWNLOAD • Mbps'
                             : currentUnit,
                         style: const TextStyle(
                           color: Color(0xFF99F6E4),
