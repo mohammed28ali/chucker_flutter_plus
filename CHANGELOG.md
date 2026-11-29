@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.4
+
+- Routed notification taps through the configured navigator key.
+- Consumed malformed Chucker notification payloads to keep them out of app JSON handlers.
+
 ## 1.1.3
 
 - Limited JSON body viewing to Tree and Pretty modes and clarified selected tab text.
