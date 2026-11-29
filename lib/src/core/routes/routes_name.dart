@@ -9,9 +9,15 @@ abstract final class Routes {
   /// Detailed view for a specific network transaction.
   static const String requestDetail = '/request-detail';
 
+  /// Performance dashboard for captured network requests.
+  static const String performance = '/performance';
+
   /// Inspector preferences and settings page.
   static const String settings = '/settings';
 
   /// Full-screen media preview page.
   static const String mediaPreview = '/media-preview';
+
+  /// Result of resending a captured request.
+  static const String replayResult = '/replay-result';
 }

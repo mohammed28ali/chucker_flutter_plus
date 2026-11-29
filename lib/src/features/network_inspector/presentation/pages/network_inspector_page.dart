@@ -254,6 +254,14 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
         tooltip: AppStrings.moreOptions,
         itemBuilder: (_) => [
           const PopupMenuItem(
+            value: 'performance',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.insights_outlined),
+              title: Text('Performance dashboard'),
+            ),
+          ),
+          const PopupMenuItem(
             value: 'speed_test',
             child: ListTile(
               contentPadding: EdgeInsets.zero,
@@ -278,7 +286,9 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
           ),
         ],
         onSelected: (v) async {
-          if (v == 'speed_test') {
+          if (v == 'performance') {
+            context.pushNamed(Routes.performance);
+          } else if (v == 'speed_test') {
             await ChuckerFlutterPlus.showSpeedTest(context);
           } else if (v == 'settings') {
             context.pushNamed(Routes.settings);

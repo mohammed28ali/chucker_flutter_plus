@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:chucker_flutter_plus/chucker_flutter_plus.dart';
 import 'package:chucker_flutter_plus/src/config/dependency_injection/chucker_dependencies.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,8 @@ import '../../features/network_inspector/domain/entities/network_transaction.dar
 import '../../features/network_inspector/presentation/pages/network_inspector_page.dart';
 import '../../features/network_inspector/presentation/pages/request_detail_page.dart';
 import '../../features/network_inspector/presentation/pages/settings_page.dart';
+import '../../features/network_inspector/presentation/pages/performance_page.dart';
+import '../../features/network_inspector/presentation/pages/replay_result_page.dart';
 import 'routes_name.dart';
 
 abstract final class AppRoutes {
@@ -62,6 +65,20 @@ abstract final class AppRoutes {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => const InspectorSettingsPage(),
+        );
+
+      case Routes.performance:
+        final deps = dependencies ?? ChuckerDependencies.create();
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => PerformancePage(dependencies: deps),
+        );
+
+      case Routes.replayResult:
+        final result = settings.arguments as ReplayResult;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => ReplayResultPage(result: result),
         );
 
       case Routes.mediaPreview:
