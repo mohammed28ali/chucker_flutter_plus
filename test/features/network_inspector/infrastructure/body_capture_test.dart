@@ -70,6 +70,28 @@ void main() {
     expect(entries.single.containsKey('base64'), isFalse);
   });
 
+  test('captures previews after Dio has finalized multipart data', () async {
+    final form = FormData()
+      ..files.add(
+        MapEntry(
+          'photo',
+          MultipartFile.fromBytes(
+            [1, 2, 3],
+            filename: 'upload.png',
+            contentType: DioMediaType('image', 'png'),
+          ),
+        ),
+      );
+    await form.readAsBytes();
+
+    final raw = await BodyCapture.multipartBody(form);
+    final entries =
+        jsonDecode(raw!.substring(BodyCapture.multipartPreviewPrefix.length))
+            as List<dynamic>;
+
+    expect(entries.single['base64'], base64Encode([1, 2, 3]));
+  });
+
   test('redacts sensitive multipart field values in the preview', () async {
     final form = FormData()
       ..fields.addAll([

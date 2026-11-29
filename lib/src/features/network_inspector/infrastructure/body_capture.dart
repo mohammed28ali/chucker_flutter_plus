@@ -76,10 +76,12 @@ class BodyCapture {
     for (final entry in value.files) {
       final file = entry.value;
       List<int>? bytes;
-      if (file.length <= maximumMultipartPreviewBytes && !file.isFinalized) {
+      if (file.length <= maximumMultipartPreviewBytes) {
         try {
           final builder = BytesBuilder(copy: false);
-          await for (final chunk in file.clone().finalize()) {
+          await for (final chunk in file.isFinalized
+              ? file.clone().finalize()
+              : file.finalize()) {
             builder.add(chunk);
           }
           bytes = builder.takeBytes();

@@ -86,9 +86,12 @@ class NetworkTransactionLocalDataSource {
     final contentType = value.contentType?.toLowerCase() ?? '';
     if (contentType.startsWith('image/') || contentType.startsWith('video/')) {
       final media = _capMedia(value.rawResponseBody);
+      final request = _cap(value.rawRequestBody);
       return NetworkTransactionModel.fromJson({
         ...value.toJson(),
         'rawResponseBody': media.$1,
+        'rawRequestBody': request.$1,
+        'requestBodyTruncated': value.requestBodyTruncated || request.$2,
         'responseBodyTruncated': value.responseBodyTruncated || media.$2,
       });
     }
