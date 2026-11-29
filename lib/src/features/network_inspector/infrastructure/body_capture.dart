@@ -18,6 +18,24 @@ class BodyCapture {
     }
   }
 
+  /// Encodes binary response bodies for persistence and previews.
+  /// Dio may return bytes as either a [Uint8List] or another integer list.
+  static String? mediaRaw(Object? value) {
+    if (value is List<int>) return base64Encode(value);
+    return raw(value);
+  }
+
+  /// Encodes a response body according to its declared media type.
+  static String? responseRaw(Object? value, String? contentType) {
+    final type = contentType?.toLowerCase() ?? '';
+    if (type.startsWith('image/') || type.startsWith('video/')) {
+      if (value is List<int>) {
+        return 'data:${type.split(';').first};base64,${base64Encode(value)}';
+      }
+    }
+    return raw(value);
+  }
+
   static int size(Object? value, String? rawValue) {
     if (value is Uint8List || value is List<int>) {
       return (value as List<int>).length;

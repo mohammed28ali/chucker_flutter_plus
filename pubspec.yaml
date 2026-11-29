@@ -30,6 +30,7 @@ dependencies:
   path_provider: ^2.0.10
   http: ^1.6.0
   share_plus: ^13.3.1
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:

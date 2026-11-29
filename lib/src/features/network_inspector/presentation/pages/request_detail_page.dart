@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:video_player/video_player.dart';
 import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/body_capture.dart';
 
 import '../../../../core/core.dart';
@@ -710,7 +711,9 @@ class _MediaTab extends StatelessWidget {
     final ct = t.contentType?.toLowerCase() ?? '';
     final isImage = ct.startsWith('image/');
     final isVideo = ct.startsWith('video/');
-    final previewBytes = isImage ? _decodeMediaBytes(t.rawResponseBody) : null;
+    final previewBytes = (isImage || isVideo)
+        ? _decodeMediaBytes(t.rawResponseBody)
+        : null;
     final attachments = _multipartAttachments(t.rawRequestBody);
 
     return ListView(
@@ -747,16 +750,16 @@ class _MediaTab extends StatelessWidget {
               padding: const EdgeInsets.all(AppSizes.paddingLg),
               child: isImage
                   ? _ImageMediaPreview(
+                      url: t.uri,
                       bytes: previewBytes,
                       onTap: previewBytes == null
                           ? null
                           : () => _showFullImage(context, previewBytes),
                     )
                   : _VideoMediaPreview(
+                      url: t.uri,
                       contentType: t.contentType ?? 'video/unknown',
                       size: _sizeStr(t.responseBodySize),
-                      bodyRetained: t.rawResponseBody != null,
-                      truncated: t.responseBodyTruncated,
                     ),
             ),
           ),
@@ -906,22 +909,27 @@ List<int>? _decodeMediaBytes(String? body) {
 }
 
 class _ImageMediaPreview extends StatelessWidget {
-  const _ImageMediaPreview({required this.bytes, required this.onTap});
+  const _ImageMediaPreview({
+    required this.url,
+    required this.bytes,
+    required this.onTap,
+  });
+  final Uri url;
   final List<int>? bytes;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    if (bytes == null) return const _MediaPlaceholder();
     return GestureDetector(
-      onTap: onTap,
+      onTap: bytes == null ? null : onTap,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppSizes.radius8),
-        child: Image.memory(
-          Uint8List.fromList(bytes!),
+        child: Image.network(
+          url.toString(),
           fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) =>
-              const _MediaPlaceholder(),
+          errorBuilder: (context, error, stackTrace) => bytes == null
+              ? const _MediaPlaceholder()
+              : Image.memory(Uint8List.fromList(bytes!), fit: BoxFit.contain),
         ),
       ),
     );
@@ -930,51 +938,89 @@ class _ImageMediaPreview extends StatelessWidget {
 
 class _VideoMediaPreview extends StatelessWidget {
   const _VideoMediaPreview({
+    required this.url,
     required this.contentType,
     required this.size,
-    required this.bodyRetained,
-    required this.truncated,
   });
 
+  final Uri url;
   final String contentType;
   final String size;
-  final bool bodyRetained;
-  final bool truncated;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 200),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppSizes.radius8),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    if (url.scheme != 'http' && url.scheme != 'https') {
+      return Text('Video preview unavailable · $contentType · $size');
+    }
+    return _InlineVideoPlayer(url: url, size: size);
+  }
+}
+
+class _InlineVideoPlayer extends StatefulWidget {
+  const _InlineVideoPlayer({required this.url, required this.size});
+  final Uri url;
+  final String size;
+
+  @override
+  State<_InlineVideoPlayer> createState() => _InlineVideoPlayerState();
+}
+
+class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
+  late final VideoPlayerController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(widget.url);
+    _controller
+        .initialize()
+        .then((_) {
+          if (mounted) setState(() {});
+        })
+        .catchError((Object _) {
+          if (mounted) setState(() {});
+        });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_controller.value.isInitialized) {
+      return Column(
         children: [
-          Icon(
-            Icons.movie_outlined,
-            size: 64,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(height: AppSizes.gap8),
-          Text(contentType, style: theme.textTheme.titleSmall),
-          const SizedBox(height: AppSizes.gap4),
-          Text('Response size: $size'),
-          const SizedBox(height: AppSizes.gap8),
-          Text(
-            truncated || !bodyRetained
-                ? 'Video body was not retained. The response size is shown above.'
-                : 'Video response captured. Inline playback is not available.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+          const _MediaPlaceholder(),
+          Text('Video size: ${widget.size}'),
         ],
-      ),
+      );
+    }
+    return Column(
+      children: [
+        AspectRatio(
+          aspectRatio: _controller.value.aspectRatio,
+          child: VideoPlayer(_controller),
+        ),
+        VideoProgressIndicator(_controller, allowScrubbing: true),
+        Row(
+          children: [
+            IconButton(
+              onPressed: () => setState(
+                () => _controller.value.isPlaying
+                    ? _controller.pause()
+                    : _controller.play(),
+              ),
+              icon: Icon(
+                _controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
+              ),
+            ),
+            Text('Video size: ${widget.size}'),
+          ],
+        ),
+      ],
     );
   }
 }

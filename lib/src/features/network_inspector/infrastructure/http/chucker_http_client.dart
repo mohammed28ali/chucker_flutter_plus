@@ -26,7 +26,10 @@ class ChuckerHttpClient extends http.BaseClient {
           requestHeaders: ChuckerFlutterPlus.redactHeaders(request.headers),
           responseHeaders: ChuckerFlutterPlus.redactHeaders(response.headers),
           rawRequestBody: _requestBody(request),
-          rawResponseBody: BodyCapture.raw(bytes),
+          rawResponseBody: BodyCapture.responseRaw(
+            bytes,
+            response.headers['content-type'],
+          ),
           requestBodySize: _requestBodySize(request),
           responseBodySize: response.contentLength ?? bytes.length,
           contentType: response.headers['content-type'],
