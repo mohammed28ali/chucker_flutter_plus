@@ -1,6 +1,5 @@
 import 'package:chucker_flutter_plus/src/config/theme/inspector_theme.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' as flutter_l10n;
 import 'package:material_ui/material_ui.dart';
 
 import 'dart:convert';
@@ -480,8 +479,7 @@ class _IsolatedInspectorState extends State<_IsolatedInspector> {
               // delegates needed by inspector widgets.
               delegates: [
                 ...GlobalMaterialLocalizations.delegates,
-                flutter_l10n.GlobalMaterialLocalizations.delegate,
-                flutter_l10n.GlobalWidgetsLocalizations.delegate,
+                DefaultMaterialLocalizations.delegate,
               ],
               child: SafeArea(
                 child: Navigator(
