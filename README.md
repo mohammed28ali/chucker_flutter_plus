@@ -262,9 +262,13 @@ void handleNotificationTap(String? payload) {
   if (ChuckerFlutterPlus.handleNotificationPayload(payload)) return;
   if (payload == null) return;
 
-  // Decode and handle this app's normal JSON notification payload.
-  final data = jsonDecode(payload);
-  handleAppNotification(data);
+  try {
+    // Decode and handle this app's normal JSON notification payload.
+    final data = jsonDecode(payload);
+    handleAppNotification(data);
+  } on FormatException {
+    handleUnknownNotification(payload);
+  }
 }
 ```
 
