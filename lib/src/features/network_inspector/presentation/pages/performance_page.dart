@@ -79,12 +79,8 @@ class _PerformanceContent extends StatelessWidget {
       methods.update(t.method, (count) => count + 1, ifAbsent: () => 1);
       hostCounts.update(t.host, (count) => count + 1, ifAbsent: () => 1);
     }
-    final hosts = <String, List<NetworkTransaction>>{};
-    for (final transaction in transactions) {
-      hosts.putIfAbsent(transaction.host, () => []).add(transaction);
-    }
-    final slowHosts = hosts.entries.toList()
-      ..sort((a, b) => _average(b.value).compareTo(_average(a.value)));
+    final slowestRequests = transactions.toList()
+      ..sort((a, b) => b.duration.compareTo(a.duration));
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -155,26 +151,17 @@ class _PerformanceContent extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         SectionCard(
-          title: 'Slowest hosts',
+          title: 'Slowest requests',
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Column(
-              children: slowHosts.take(5).map((entry) {
-                final mean = _average(entry.value);
+              children: slowestRequests.take(5).map((transaction) {
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: Text(
-                    entry.key,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    '${entry.value.length} requests · avg ${mean.round()} ms',
-                  ),
-                  trailing: Text(
-                    '${_percentile(entry.value.map((t) => t.duration.inMilliseconds).toList()..sort(), .95)} ms',
-                  ),
+                  title: Text('${transaction.method} ${transaction.uri}'),
+                  subtitle: Text(transaction.host),
+                  trailing: Text('${transaction.duration.inMilliseconds} ms'),
                 );
               }).toList(),
             ),
@@ -183,10 +170,6 @@ class _PerformanceContent extends StatelessWidget {
       ],
     );
   }
-
-  static double _average(List<NetworkTransaction> list) =>
-      list.fold<int>(0, (sum, t) => sum + t.duration.inMilliseconds) /
-      list.length;
 
   static int _percentile(List<int> sorted, double percentile) =>
       sorted[((sorted.length - 1) * percentile).ceil()];
@@ -206,10 +189,12 @@ class _RatioBars extends StatelessWidget {
     required this.title,
     required this.counts,
     this.limit = 20,
+    this.colorFor,
   });
   final String title;
   final Map<String, int> counts;
   final int limit;
+  final Color Function(String key)? colorFor;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +203,7 @@ class _RatioBars extends StatelessWidget {
     final shown = entries.take(limit).toList();
     final total = counts.values.fold<int>(0, (sum, count) => sum + count);
     final maximum = shown.isEmpty ? 1 : shown.first.value;
-    final color = Theme.of(context).colorScheme.primary;
+    final defaultColor = Theme.of(context).colorScheme.primary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -230,42 +215,59 @@ class _RatioBars extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
-              children: [
-                SizedBox(
-                  width: 88,
-                  child: Text(
-                    entry.key,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: entry.value / maximum,
-                      minHeight: 8,
-                      color: color,
-                      backgroundColor: color.withValues(alpha: .12),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 68,
-                  child: Text(
-                    '${entry.value} · ${(entry.value * 100 / total).toStringAsFixed(0)}%',
-                    textAlign: TextAlign.end,
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                ),
-              ],
+              children: _buildRatioRow(
+                context,
+                entry,
+                total,
+                maximum,
+                defaultColor,
+              ),
             ),
           ),
       ],
     );
+  }
+
+  List<Widget> _buildRatioRow(
+    BuildContext context,
+    MapEntry<String, int> entry,
+    int total,
+    int maximum,
+    Color defaultColor,
+  ) {
+    final color = colorFor?.call(entry.key) ?? defaultColor;
+    return [
+      SizedBox(
+        width: 88,
+        child: Text(
+          entry.key,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: entry.value / maximum,
+            minHeight: 8,
+            color: color,
+            backgroundColor: color.withValues(alpha: .12),
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      SizedBox(
+        width: 68,
+        child: Text(
+          '${entry.value} · ${(entry.value * 100 / total).toStringAsFixed(0)}%',
+          textAlign: TextAlign.end,
+          style: Theme.of(context).textTheme.labelSmall,
+        ),
+      ),
+    ];
   }
 }
 
@@ -396,11 +398,13 @@ class _LinePainter extends CustomPainter {
     if (values.isEmpty) return;
     final maxValue = math.max(1.0, values.reduce(math.max));
     final path = Path();
+    final points = <Offset>[];
     for (var i = 0; i < values.length; i++) {
       final x = values.length == 1
           ? chart.center.dx
           : chart.left + chart.width * i / (values.length - 1);
       final y = chart.bottom - chart.height * values[i] / maxValue;
+      points.add(Offset(x, y));
       if (i == 0) {
         path.moveTo(x, y);
       } else {
@@ -416,6 +420,27 @@ class _LinePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
+    final pointPaint = Paint()..color = color;
+    final labelStyle = TextStyle(
+      color: color,
+      fontSize: 10,
+      fontWeight: FontWeight.w600,
+    );
+    for (var i = 0; i < points.length; i++) {
+      final point = points[i];
+      canvas.drawCircle(point, 3, pointPaint);
+      final label = TextPainter(
+        text: TextSpan(text: values[i].round().toString(), style: labelStyle),
+      )..layout();
+      final labelX = (point.dx - label.width / 2).clamp(
+        chart.left,
+        chart.right - label.width,
+      );
+      final labelY = point.dy - label.height - 5 < chart.top
+          ? point.dy + 5
+          : point.dy - label.height - 5;
+      label.paint(canvas, Offset(labelX, labelY));
+    }
   }
 
   @override
@@ -440,34 +465,48 @@ class _VolumeChart extends StatelessWidget {
       child: Column(
         children: [
           Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < counts.length; i++)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: Tooltip(
-                        message: '${counts[i]} requests',
-                        child: FractionallySizedBox(
-                          heightFactor: counts[i] == 0
-                              ? .025
-                              : counts[i] /
-                                    math.max(1, counts.reduce(math.max)),
-                          alignment: Alignment.bottomCenter,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.tertiary,
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(4),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final maximum = math.max(1, counts.reduce(math.max));
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final count in counts)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                '$count',
+                                style: Theme.of(context).textTheme.labelSmall,
                               ),
-                            ),
+                              const SizedBox(height: 3),
+                              Tooltip(
+                                message: '$count requests',
+                                child: Container(
+                                  height:
+                                      (constraints.maxHeight - 20) *
+                                      count /
+                                      maximum,
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.tertiary,
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(4),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    ),
-                  ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 6),
@@ -502,59 +541,16 @@ class _StatusChart extends StatelessWidget {
         (n) => n + 1,
       );
     }
-    const colors = [
-      Colors.green,
-      Colors.cyan,
-      Colors.orange,
-      Colors.red,
-      Colors.blueGrey,
-    ];
-    final total = transactions.length;
-    return Column(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: SizedBox(
-            height: 16,
-            child: Row(
-              children: [
-                for (var i = 0; i < groups.length; i++)
-                  if (groups.values.elementAt(i) > 0)
-                    Expanded(
-                      flex: groups.values.elementAt(i),
-                      child: ColoredBox(color: colors[i]),
-                    ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 14,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < groups.length; i++)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: colors[i],
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '${groups.keys.elementAt(i)}  ${groups.values.elementAt(i)} (${(groups.values.elementAt(i) * 100 / total).toStringAsFixed(0)}%)',
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                ],
-              ),
-          ],
-        ),
-      ],
+    return _RatioBars(
+      title: 'Status groups',
+      counts: groups,
+      colorFor: (status) => switch (status) {
+        '2xx' => Colors.green,
+        '3xx' => Colors.cyan,
+        '4xx' => Colors.orange,
+        '5xx' => Colors.red,
+        _ => Colors.blueGrey,
+      },
     );
   }
 }
