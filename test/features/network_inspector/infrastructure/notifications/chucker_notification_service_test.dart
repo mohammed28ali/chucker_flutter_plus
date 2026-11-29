@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:chucker_flutter_plus/chucker_flutter_plus.dart';
 import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/notifications/chucker_notification_service.dart';
-import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/notifications/chucker_notification_payload.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -207,13 +206,16 @@ void main() {
     expect(result.fallbackPayload, isNull);
   });
 
-  test('passes malformed Chucker payload to fallback without throwing', () async {
-    const payload = 'chucker:%E0%A4%A';
-    final result = await routePayload(payload);
+  test(
+    'passes malformed Chucker payload to fallback without throwing',
+    () async {
+      const payload = 'chucker:%E0%A4%A';
+      final result = await routePayload(payload);
 
-    expect(result.selectedId, isNull);
-    expect(result.fallbackPayload, payload);
-  });
+      expect(result.selectedId, isNull);
+      expect(result.fallbackPayload, payload);
+    },
+  );
 
   test('passes normal JSON FCM payload to fallback unchanged', () async {
     const payload = '{"message":"hello"}';
