@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:chucker_flutter_plus/chucker_flutter_plus.dart';
 import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/notifications/chucker_notification_service.dart';
+import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/notifications/chucker_notification_payload.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -171,24 +172,62 @@ void main() {
     },
   );
 
-  test('routes launch notification payload when initialized', () async {
+  Future<({String? selectedId, String? fallbackPayload})> routePayload(
+    String payload,
+  ) async {
     mockNotificationsChannel(
       launchDetails: <String, Object?>{
         'notificationLaunchedApp': true,
         'notificationResponse': <String, Object?>{
           'notificationResponseType': 0,
-          'payload': 'chucker:req-42',
+          'payload': payload,
         },
       },
     );
     String? selectedId;
+    String? fallbackPayload;
     final service = ChuckerNotificationService(
       onRequestSelected: (id) => selectedId = id,
+      onUnrecognizedPayload: (payload) => fallbackPayload = payload,
     );
 
     final initialized = await service.initialize();
 
     expect(initialized, isTrue);
-    expect(selectedId, 'req-42');
+    return (selectedId: selectedId, fallbackPayload: fallbackPayload);
+  }
+
+  test('routes Chucker launch payload and extracts its request ID', () async {
+    const requestId = '3492902-1795948208892853';
+    final result = await routePayload(
+      ChuckerNotificationPayload.encode(requestId),
+    );
+
+    expect(result.selectedId, requestId);
+    expect(result.fallbackPayload, isNull);
+  });
+
+  test('passes malformed Chucker payload to fallback without throwing', () async {
+    const payload = 'chucker:%E0%A4%A';
+    final result = await routePayload(payload);
+
+    expect(result.selectedId, isNull);
+    expect(result.fallbackPayload, payload);
+  });
+
+  test('passes normal JSON FCM payload to fallback unchanged', () async {
+    const payload = '{"message":"hello"}';
+    final result = await routePayload(payload);
+
+    expect(result.selectedId, isNull);
+    expect(result.fallbackPayload, payload);
+  });
+
+  test('passes unknown payload to fallback unchanged', () async {
+    const payload = 'my-app:notification-42';
+    final result = await routePayload(payload);
+
+    expect(result.selectedId, isNull);
+    expect(result.fallbackPayload, payload);
   });
 }

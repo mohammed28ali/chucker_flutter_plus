@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../domain/entities/network_transaction.dart';
+import 'chucker_notification_payload.dart';
 
 class ChuckerNotificationService {
   /// Default Android notification icon using the standard Flutter launcher
@@ -116,13 +117,14 @@ class ChuckerNotificationService {
         macOS: const DarwinNotificationDetails(),
         linux: const LinuxNotificationDetails(),
       ),
-      payload: 'chucker:${transaction.id}',
+      payload: ChuckerNotificationPayload.encode(transaction.id),
     );
   }
 
   void _route(String? payload) {
-    if (payload?.startsWith('chucker:') ?? false) {
-      onRequestSelected?.call(payload!.substring('chucker:'.length));
+    final requestId = ChuckerNotificationPayload.tryParse(payload);
+    if (requestId != null) {
+      onRequestSelected?.call(requestId);
     } else {
       onUnrecognizedPayload?.call(payload);
     }

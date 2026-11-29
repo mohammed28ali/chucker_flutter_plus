@@ -9,6 +9,7 @@ import '../../../core/routes/routes.dart';
 import '../domain/entities/network_transaction.dart';
 import '../infrastructure/body_capture.dart';
 import '../infrastructure/notifications/chucker_notification_service.dart';
+import '../infrastructure/notifications/chucker_notification_payload.dart';
 import 'inspector_settings.dart';
 import 'inspector_config.dart';
 import 'request_banner.dart';
@@ -210,6 +211,19 @@ class ChuckerFlutterPlus {
 
   static void showChuckerScreen([BuildContext? context]) =>
       showInspector(context);
+
+  /// Handles a notification payload created by Chucker.
+  ///
+  /// Call this before decoding payloads in an app-owned notification handler.
+  /// Chucker payloads use `chucker:<percent-encoded-request-id>`. A recognized
+  /// payload opens the inspector at that request and returns true. Unknown or
+  /// malformed payloads return false so the app can run its existing handler.
+  static bool handleNotificationPayload(String? payload) {
+    final requestId = ChuckerNotificationPayload.tryParse(payload);
+    if (requestId == null) return false;
+    _openNotificationRequest(requestId, navigatorKey);
+    return true;
+  }
 
   static void showInspector([BuildContext? context, String? requestId]) {
     final ctx = context ?? navigatorKey.currentContext ?? _banner.context;

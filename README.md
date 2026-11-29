@@ -251,6 +251,29 @@ initialization. Linux and Windows use their desktop notification services.
 Notification tap routing depends on the platform notification service and may
 not be available on every desktop environment.
 
+Chucker notification payloads use the stable plain-text format
+`chucker:<percent-encoded-request-id>`. Chucker handles its own notification
+responses and opens the inspector on the matching request. If your app also
+handles local notification responses, check Chucker's payload before passing
+the payload to an app JSON decoder:
+
+```dart
+void handleNotificationTap(String? payload) {
+  if (ChuckerFlutterPlus.handleNotificationPayload(payload)) return;
+  if (payload == null) return;
+
+  // Decode and handle this app's normal JSON notification payload.
+  final data = jsonDecode(payload);
+  handleAppNotification(data);
+}
+```
+
+The method returns `false` for unknown or malformed Chucker payloads, leaving
+them to the app's existing fallback handling. For custom request IDs, use
+`ChuckerNotificationPayload.encode(requestId)` and
+`ChuckerNotificationPayload.tryParse(payload)` to encode and safely recognize
+the format.
+
 ## Console logging
 
 `NetworkLogger` is independent from inspector capture. Create one instance and
