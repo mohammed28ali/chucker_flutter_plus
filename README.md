@@ -259,8 +259,9 @@ void handleNotificationTap(String? payload) {
 }
 ```
 
-The method returns `false` for unknown or malformed Chucker payloads, leaving
-them to the app's existing fallback handling. For custom request IDs, use
+The method returns `false` for payloads not created by Chucker. Chucker-prefixed
+payloads are consumed even if malformed, preventing them from reaching an app's
+JSON decoder. For custom request IDs, use
 `ChuckerNotificationPayload.encode(requestId)` and
 `ChuckerNotificationPayload.tryParse(payload)` to encode and safely recognize
 the format.

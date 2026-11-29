@@ -206,6 +206,23 @@ void main() {
     expect(result.fallbackPayload, isNull);
   });
 
+  test('public tap handler consumes Chucker notification payloads', () {
+    expect(
+      ChuckerFlutterPlus.handleNotificationPayload(
+        ChuckerNotificationPayload.encode('31423073-1795950515815724'),
+      ),
+      isTrue,
+    );
+    expect(
+      ChuckerFlutterPlus.handleNotificationPayload('chucker:%E0%A4%A'),
+      isTrue,
+    );
+    expect(
+      ChuckerFlutterPlus.handleNotificationPayload('{"message":"hello"}'),
+      isFalse,
+    );
+  });
+
   test(
     'passes malformed Chucker payload to fallback without throwing',
     () async {

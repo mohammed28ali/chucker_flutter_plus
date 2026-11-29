@@ -39,6 +39,7 @@ class ChuckerFlutterPlus {
   static ChuckerDependencies get dependencies => _dependencies;
   static OverlayEntry? _entry;
   static ChuckerNotificationService? _notifications;
+  static GlobalKey<NavigatorState> _notificationNavigatorKey = navigatorKey;
   static String? _pendingNotificationRequestId;
   static String? _openedNotificationRequestId;
   static final settings = InspectorSettingsStore();
@@ -101,6 +102,7 @@ class ChuckerFlutterPlus {
       redactionReplacement: redactionReplacement,
     );
     final effectiveNavKey = navigatorKey ?? ChuckerFlutterPlus.navigatorKey;
+    _notificationNavigatorKey = effectiveNavKey;
     if (effectiveNavKey.currentContext case final context?
         when context.mounted) {
       _banner.bind(context);
@@ -216,12 +218,18 @@ class ChuckerFlutterPlus {
   ///
   /// Call this before decoding payloads in an app-owned notification handler.
   /// Chucker payloads use `chucker:<percent-encoded-request-id>`. A recognized
-  /// payload opens the inspector at that request and returns true. Unknown or
-  /// malformed payloads return false so the app can run its existing handler.
+  /// payload opens the inspector at that request and returns true. Malformed
+  /// Chucker-prefixed payloads are consumed without routing so app handlers do
+  /// not try to decode them as application JSON. Other payloads return false.
   static bool handleNotificationPayload(String? payload) {
+    if (payload == null ||
+        !payload.startsWith(ChuckerNotificationPayload.prefix)) {
+      return false;
+    }
     final requestId = ChuckerNotificationPayload.tryParse(payload);
-    if (requestId == null) return false;
-    _openNotificationRequest(requestId, navigatorKey);
+    if (requestId != null) {
+      _openNotificationRequest(requestId, _notificationNavigatorKey);
+    }
     return true;
   }
 
