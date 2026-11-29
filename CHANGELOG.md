@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.6
+
+- Removed unused connection quality UI from the speed test.
+- Fixed speed test lint issues.
+
 ## 1.1.5
 
 - Added side-by-side request comparison with vertically formatted JSON response bodies.
