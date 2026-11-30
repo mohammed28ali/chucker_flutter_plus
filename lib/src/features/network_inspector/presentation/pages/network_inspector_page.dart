@@ -14,6 +14,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/method_chip.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/summary_header.dart';
+import '../../../../network_logging/curl_command_builder.dart';
 
 // ── Sort options ────────────────────────────────────────────────────────────
 
@@ -414,13 +415,106 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
 
       final error = log['error'];
       if (error != null) output.write('\n$child├── Error: $error');
-      _writeTreeSection(output, child, 'Request headers', log['requestHeaders']);
+      _writeTreeSection(
+        output,
+        child,
+        'Request headers',
+        log['requestHeaders'],
+      );
       _writeTreeSection(output, child, 'Request body', log['requestBody']);
-      _writeTreeSection(output, child, 'Response headers', log['responseHeaders']);
+      _writeTreeSection(
+        output,
+        child,
+        'Response headers',
+        log['responseHeaders'],
+      );
       _writeTreeSection(output, child, 'Response body', log['responseBody']);
     }
     return output.toString();
   }
+
+  Future<void> _shareSelected() async {
+    final transactions = (await _future)
+        .where((transaction) => _selected.contains(transaction.id))
+        .toList();
+    if (transactions.isEmpty || !mounted) return;
+
+    final format = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.text_snippet_outlined),
+              title: const Text('Plain text'),
+              onTap: () => Navigator.pop(context, 'text'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.terminal),
+              title: const Text('cURL'),
+              onTap: () => Navigator.pop(context, 'curl'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.account_tree_outlined),
+              title: const Text('Tree formatted'),
+              onTap: () => Navigator.pop(context, 'tree'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (format == null || !mounted) return;
+
+    final text = switch (format) {
+      'curl' => transactions.map(_buildCurl).join('\n\n'),
+      'tree' => _formatLogsAsTree(
+        jsonEncode(
+          transactions
+              .map(
+                (t) => {
+                  'method': t.method,
+                  'url': t.uri.toString(),
+                  'statusCode': t.statusCode,
+                  'timestamp': t.startedAt.toIso8601String(),
+                  'durationMs': t.duration.inMilliseconds,
+                  'requestHeaders': t.requestHeaders,
+                  'responseHeaders': t.responseHeaders,
+                  'requestBody': t.rawRequestBody,
+                  'responseBody': t.rawResponseBody,
+                  'error': t.error,
+                },
+              )
+              .toList(),
+        ),
+      ),
+      _ =>
+        transactions
+            .map(
+              (t) =>
+                  '${t.method} ${t.uri}\n'
+                  'Status: ${t.statusCode ?? 'Pending'}\n'
+                  'Duration: ${t.duration.inMilliseconds} ms\n'
+                  'Request body: ${t.rawRequestBody ?? '-'}\n'
+                  'Response body: ${t.rawResponseBody ?? '-'}',
+            )
+            .join('\n\n'),
+    };
+    await SharePlus.instance.share(ShareParams(text: text));
+  }
+
+  String _buildCurl(NetworkTransaction transaction) => CurlCommandBuilder.build(
+    method: transaction.method,
+    url: ChuckerFlutterPlus.redactUri(transaction.uri),
+    headers: ChuckerFlutterPlus.redactHeaders(transaction.requestHeaders),
+    body: ChuckerFlutterPlus.redactBody(
+      transaction.rawRequestBody,
+      contentType: transaction.requestHeaders.entries
+          .where((entry) => entry.key.toLowerCase() == 'content-type')
+          .map((entry) => entry.value)
+          .firstOrNull,
+    ),
+  );
 
   void _writeTreeSection(
     StringBuffer output,
@@ -449,6 +543,11 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
     ),
     title: Text('${_selected.length} selected'),
     actions: [
+      IconButton(
+        icon: const Icon(Icons.share_outlined),
+        tooltip: 'Share selected logs',
+        onPressed: _selected.isEmpty ? null : _shareSelected,
+      ),
       IconButton(
         icon: const Icon(Icons.delete_outline),
         tooltip: AppStrings.deleteSelected,

@@ -76,8 +76,8 @@ class _RequestDetailPageState extends State<RequestDetailPage>
             actions: [
               IconButton(
                 icon: const Icon(Icons.share_outlined),
-                tooltip: AppStrings.shareAsCurl,
-                onPressed: () => _shareCurl(t),
+                tooltip: 'Share request',
+                onPressed: () => _shareRequest(t),
               ),
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert),
@@ -169,8 +169,77 @@ class _RequestDetailPageState extends State<RequestDetailPage>
     };
   }
 
-  void _shareCurl(NetworkTransaction t) async {
-    await SharePlus.instance.share(ShareParams(text: _buildCurl(t)));
+  Future<void> _shareRequest(NetworkTransaction t) async {
+    final format = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.text_snippet_outlined),
+              title: const Text('Plain text'),
+              onTap: () => Navigator.pop(context, 'text'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.terminal),
+              title: const Text('cURL'),
+              onTap: () => Navigator.pop(context, 'curl'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.account_tree_outlined),
+              title: const Text('Tree formatted'),
+              onTap: () => Navigator.pop(context, 'tree'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (format == null || !mounted) return;
+
+    final text = switch (format) {
+      'curl' => _buildCurl(t),
+      'tree' => _formatRequestAsTree(t),
+      _ => _formatRequestAsText(t),
+    };
+    await SharePlus.instance.share(ShareParams(text: text));
+  }
+
+  String _formatRequestAsText(NetworkTransaction t) =>
+      '${t.method} ${t.uri}\n'
+      'Status: ${t.statusCode ?? 'Pending'}\n'
+      'Timestamp: ${t.startedAt.toIso8601String()}\n'
+      'Duration: ${t.duration.inMilliseconds} ms\n'
+      'Request headers: ${const JsonEncoder.withIndent('  ').convert(t.requestHeaders)}\n'
+      'Request body: ${t.rawRequestBody ?? '-'}\n'
+      'Response headers: ${const JsonEncoder.withIndent('  ').convert(t.responseHeaders)}\n'
+      'Response body: ${t.rawResponseBody ?? '-'}'
+      '${t.error == null ? '' : '\nError: ${t.error}'}';
+
+  String _formatRequestAsTree(NetworkTransaction t) {
+    final output = StringBuffer('Network request\n')
+      ..write('└── ${t.method} ${t.uri}\n')
+      ..write('    ├── Status: ${t.statusCode ?? 'Pending'}\n')
+      ..write('    ├── Timestamp: ${t.startedAt.toIso8601String()}\n')
+      ..write('    ├── Duration: ${t.duration.inMilliseconds} ms');
+    if (t.error case final error?) output.write('\n    ├── Error: $error');
+    _writeTreeSection(output, 'Request headers', t.requestHeaders);
+    _writeTreeSection(output, 'Request body', t.rawRequestBody);
+    _writeTreeSection(output, 'Response headers', t.responseHeaders);
+    _writeTreeSection(output, 'Response body', t.rawResponseBody);
+    return output.toString();
+  }
+
+  void _writeTreeSection(StringBuffer output, String title, Object? value) {
+    if (value == null || value.toString().isEmpty) return;
+    final formatted = value is Map || value is List
+        ? const JsonEncoder.withIndent('  ').convert(value)
+        : value.toString();
+    final lines = formatted.split('\n');
+    output.write('\n    ├── $title: ${lines.first}');
+    for (final line in lines.skip(1)) {
+      output.write('\n    │   $line');
+    }
   }
 
   void _onAction(String action, NetworkTransaction t) async {
