@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../config/dependency_injection/chucker_dependencies.dart';
 import '../../../../config/theme/inspector_colors.dart';
 import '../../../../core/core.dart';
 import '../../domain/entities/network_transaction.dart';

@@ -62,7 +62,7 @@ class BodyCapture {
         if (comma < 0) return;
         final type = item.substring(
           5,
-          item.indexOf(';') < 0 ? comma : item.indexOf(';'),
+          item.contains(';') ? item.indexOf(';') : comma,
         );
         if (!(type.startsWith('image/') || type.startsWith('video/'))) return;
         try {
