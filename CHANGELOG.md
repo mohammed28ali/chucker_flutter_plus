@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.8
+
+- Improved the settings Danger Zone with a prominent destructive action and confirmation dialog.
+- Kept clear-all confirmation dialogs inside the inspector instead of presenting them over the host app.
+
 ## 1.1.7
 
 - Fixed request JSON body detection so Tree and Pretty views work with any `Content-Type` header casing.
