@@ -1,12 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.1.9
 
-- Migrate legacy settings schema v1 by dropping saved defaults that cannot be
-  distinguished from explicit user choices. Users who customized settings in
-  v1 must choose them again; current code defaults then take effect.
-- Added host-managed notification initialization, URL secret redaction, indexed
-  endpoint metrics, and optional encrypted history.
+- Added opt-in host-managed notification initialization and tap forwarding.
+- Redacted URL credentials and sensitive query values in logs and inspector
+  error details.
+- Added user-only settings overrides and migrated schema v1 data. Since v1 did
+  not record which settings users changed, customized v1 settings are discarded
+  and must be selected again.
+- Added an indexed request history for endpoint metrics and optional encrypted
+  local history.
+- Fixed inspector back handling so inner routes close before the overlay.
 
 ## 1.1.8
 
