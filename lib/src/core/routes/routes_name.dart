@@ -12,6 +12,9 @@ abstract final class Routes {
   /// Performance dashboard for captured network requests.
   static const String performance = '/performance';
 
+  /// Filterable request history for a single endpoint.
+  static const String endpointRequests = '/endpoint-requests';
+
   /// Inspector preferences and settings page.
   static const String settings = '/settings';
 

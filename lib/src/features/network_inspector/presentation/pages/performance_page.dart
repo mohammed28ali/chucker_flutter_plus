@@ -1,4 +1,3 @@
-import 'dart:developer';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -98,13 +97,12 @@ class _PerformanceContent extends StatelessWidget {
           .putIfAbsent(transaction.endpointKey, () => [])
           .add(transaction);
     }
-    log('ennnnnnnnnnnnnnnnnnnn=>${endpointGroups.entries.length}');
-
     final slowestEndpoints =
         endpointGroups.entries
             .map(
               (entry) => (
                 transaction: entry.value.first,
+                transactions: entry.value,
                 count: entry.value.length,
                 average: NetworkTransaction.averageDuration(entry.value),
               ),
@@ -244,12 +242,10 @@ class _PerformanceContent extends StatelessWidget {
                       ),
                     ),
                   ),
-                  onTap: () => context.pushNamed(
-                    Routes.requestDetail,
-                    arguments: {
-                      'transaction': transaction,
-                      'repository': repository,
-                    },
+                  onTap: () => _showEndpointRequests(
+                    context,
+                    endpoint.transactions,
+                    transaction.endpointKey,
                   ),
                 );
               }).toList(),
@@ -257,6 +253,21 @@ class _PerformanceContent extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  void _showEndpointRequests(
+    BuildContext context,
+    List<NetworkTransaction> requests,
+    String endpointKey,
+  ) {
+    context.pushNamed(
+      Routes.endpointRequests,
+      arguments: {
+        'transactions': requests,
+        'endpointKey': endpointKey,
+        'repository': repository,
+      },
     );
   }
 

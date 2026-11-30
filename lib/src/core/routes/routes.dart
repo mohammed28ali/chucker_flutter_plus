@@ -10,6 +10,7 @@ import '../../features/network_inspector/presentation/pages/network_inspector_pa
 import '../../features/network_inspector/presentation/pages/request_detail_page.dart';
 import '../../features/network_inspector/presentation/pages/settings_page.dart';
 import '../../features/network_inspector/presentation/pages/performance_page.dart';
+import '../../features/network_inspector/presentation/pages/endpoint_requests_page.dart';
 import '../../features/network_inspector/presentation/pages/request_compare_page.dart';
 import 'routes_name.dart';
 
@@ -82,6 +83,20 @@ abstract final class AppRoutes {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => PerformancePage(dependencies: deps),
+        );
+
+      case Routes.endpointRequests:
+        final args = settings.arguments as Map;
+        final deps = dependencies ?? ChuckerDependencies.create();
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => EndpointRequestsPage(
+            transactions: args['transactions'] as List<NetworkTransaction>,
+            endpointKey: args['endpointKey'] as String,
+            repository:
+                args['repository'] as NetworkTransactionRepository? ??
+                deps.transactions,
+          ),
         );
 
       case Routes.requestCompare:
