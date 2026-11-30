@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.10
+
+- Added a filterable request history screen for each slow endpoint, with search,
+  method and status filters, error-only filtering, sorting, and detailed request
+  list rows.
+- Improved the slowest endpoints section to show endpoint paths separately
+  from hosts and place average latency at the bottom right of each row.
+
 ## 1.1.9
 
 - Added opt-in host-managed notification initialization and tap forwarding.
