@@ -1,3 +1,4 @@
+import 'dart:developer';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -97,6 +98,8 @@ class _PerformanceContent extends StatelessWidget {
           .putIfAbsent(transaction.endpointKey, () => [])
           .add(transaction);
     }
+    log('ennnnnnnnnnnnnnnnnnnn=>${endpointGroups.entries.length}');
+
     final slowestEndpoints =
         endpointGroups.entries
             .map(
@@ -108,7 +111,6 @@ class _PerformanceContent extends StatelessWidget {
             )
             .toList()
           ..sort((a, b) => b.average.compareTo(a.average));
-
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
@@ -260,13 +262,6 @@ class _PerformanceContent extends StatelessWidget {
 
   static int _percentile(List<int> sorted, double percentile) =>
       sorted[((sorted.length - 1) * percentile).ceil()];
-
-  static String _lastPathSegment(String uri) {
-    final path = Uri.tryParse(uri)?.path ?? uri.split('?').first;
-    final segments = path.split('/').where((segment) => segment.isNotEmpty);
-    final lastSegment = segments.isEmpty ? '' : segments.last;
-    return lastSegment.isEmpty ? '/' : '/$lastSegment';
-  }
 
   static String _formatBytes(int bytes) {
     if (bytes < 1024) return '$bytes B';

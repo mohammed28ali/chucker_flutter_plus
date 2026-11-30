@@ -56,10 +56,7 @@ class NetworkTransactionRepositoryImpl implements NetworkTransactionRepository {
       if (retainedIds.length >= maximumEntries) continue;
       retainedIds.add(entry.key);
     }
-    final affectedKeys = <String>{
-      transaction.endpointKey,
-      if (previousKey != null) previousKey,
-    };
+    final affectedKeys = <String>{transaction.endpointKey, ?previousKey};
     for (final entry in entries) {
       if (!retainedIds.contains(entry.key)) {
         final key = entry.value['endpointKey'] as String?;
