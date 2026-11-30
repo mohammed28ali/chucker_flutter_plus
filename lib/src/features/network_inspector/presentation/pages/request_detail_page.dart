@@ -1,10 +1,10 @@
 import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chucker_flutter_plus/src/features/network_inspector/infrastructure/body_capture.dart';
-import 'package:chucker_flutter_plus/src/network_logging/curl_command_builder.dart';
 
 import '../../../../core/core.dart';
 import '../../domain/entities/network_transaction.dart';
@@ -17,6 +17,7 @@ import '../widgets/method_chip.dart';
 import '../widgets/section_card.dart';
 import '../widgets/status_badge.dart';
 import '../utils/execution_time_color.dart';
+import '../utils/request_share_formatter.dart';
 
 class RequestDetailPage extends StatefulWidget {
   const RequestDetailPage({
@@ -220,55 +221,21 @@ class _RequestDetailPageState extends State<RequestDetailPage>
     );
     if (format == null || !mounted) return;
 
+    final formatter = RequestShareFormatter(t);
     final text = switch (format) {
-      'curl' => _buildCurl(t),
-      'tree' => _formatRequestAsTree(t),
-      _ => _formatRequestAsText(t),
+      'curl' => RequestShareFormatter.monospaceBlock(formatter.buildCurl()),
+      'tree' => RequestShareFormatter.monospaceBlock(formatter.formatAsTree()),
+      _ => formatter.formatAsText(),
     };
     await SharePlus.instance.share(ShareParams(text: text));
-  }
-
-  String _formatRequestAsText(NetworkTransaction t) =>
-      '${t.method} ${t.uri}\n'
-      'Status: ${t.statusCode ?? 'Pending'}\n'
-      'Timestamp: ${t.startedAt.toIso8601String()}\n'
-      'Duration: ${t.duration.inMilliseconds} ms\n'
-      'Request headers: ${const JsonEncoder.withIndent('  ').convert(t.requestHeaders)}\n'
-      'Request body: ${t.rawRequestBody ?? '-'}\n'
-      'Response headers: ${const JsonEncoder.withIndent('  ').convert(t.responseHeaders)}\n'
-      'Response body: ${t.rawResponseBody ?? '-'}'
-      '${t.error == null ? '' : '\nError: ${t.error}'}';
-
-  String _formatRequestAsTree(NetworkTransaction t) {
-    final output = StringBuffer('Network request\n')
-      ..write('└── ${t.method} ${t.uri}\n')
-      ..write('    ├── Status: ${t.statusCode ?? 'Pending'}\n')
-      ..write('    ├── Timestamp: ${t.startedAt.toIso8601String()}\n')
-      ..write('    ├── Duration: ${t.duration.inMilliseconds} ms');
-    if (t.error case final error?) output.write('\n    ├── Error: $error');
-    _writeTreeSection(output, 'Request headers', t.requestHeaders);
-    _writeTreeSection(output, 'Request body', t.rawRequestBody);
-    _writeTreeSection(output, 'Response headers', t.responseHeaders);
-    _writeTreeSection(output, 'Response body', t.rawResponseBody);
-    return output.toString();
-  }
-
-  void _writeTreeSection(StringBuffer output, String title, Object? value) {
-    if (value == null || value.toString().isEmpty) return;
-    final formatted = value is Map || value is List
-        ? const JsonEncoder.withIndent('  ').convert(value)
-        : value.toString();
-    final lines = formatted.split('\n');
-    output.write('\n    ├── $title: ${lines.first}');
-    for (final line in lines.skip(1)) {
-      output.write('\n    │   $line');
-    }
   }
 
   void _onAction(String action, NetworkTransaction t) async {
     switch (action) {
       case 'copy_curl':
-        await Clipboard.setData(ClipboardData(text: _buildCurl(t)));
+        await Clipboard.setData(
+          ClipboardData(text: RequestShareFormatter(t).buildCurl()),
+        );
         if (mounted) {
           context.successSnackBar(AppStrings.curlCopied);
         }
@@ -290,21 +257,6 @@ class _RequestDetailPageState extends State<RequestDetailPage>
         });
         await SharePlus.instance.share(ShareParams(text: json));
     }
-  }
-
-  String _buildCurl(NetworkTransaction t) {
-    return CurlCommandBuilder.build(
-      method: t.method,
-      url: ChuckerFlutterPlus.redactUri(t.uri),
-      headers: ChuckerFlutterPlus.redactHeaders(t.requestHeaders),
-      body: ChuckerFlutterPlus.redactBody(
-        t.rawRequestBody,
-        contentType: t.requestHeaders.entries
-            .where((entry) => entry.key.toLowerCase() == 'content-type')
-            .map((entry) => entry.value)
-            .firstOrNull,
-      ),
-    );
   }
 }
 
