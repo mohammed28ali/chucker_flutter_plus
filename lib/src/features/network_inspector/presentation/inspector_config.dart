@@ -12,12 +12,14 @@ class InspectorConfig {
     this.inAppNotificationDuration = const Duration(seconds: 3),
     this.inAppNotificationPosition = BannerPosition.top,
     this.notifyOnlyOnError = false,
-    this.maximumEntries = 100,
+    this.maximumEntries,
     this.redactHeaders = RedactionDefaults.headers,
     this.redactBodyKeys = RedactionDefaults.bodyKeys,
     this.redactionReplacement = RedactionDefaults.inspectorReplacement,
     this.androidNotificationIcon =
         ChuckerNotificationService.defaultAndroidIcon,
+    this.hostManagedNotifications = false,
+    this.encryptionKey,
   });
   final bool enableOnRelease;
   final bool showInAppNotification;
@@ -26,7 +28,7 @@ class InspectorConfig {
   final Duration inAppNotificationDuration;
   final BannerPosition inAppNotificationPosition;
   final bool notifyOnlyOnError;
-  final int maximumEntries;
+  final int? maximumEntries;
   final Set<String> redactHeaders;
   final Set<String> redactBodyKeys;
   final String redactionReplacement;
@@ -39,6 +41,12 @@ class InspectorConfig {
   /// and pass its resource name without extension (e.g. `'ic_notification'`),
   /// or prefix a mipmap resource with `@mipmap/` (e.g. `'@mipmap/app_icon'`).
   final String androidNotificationIcon;
+
+  /// When true, the host owns notification plugin initialization and taps.
+  final bool hostManagedNotifications;
+
+  /// Optional 32 byte Hive AES key. Keep it in host secure storage.
+  final List<int>? encryptionKey;
 
   InspectorConfig copyWith({
     bool? enableOnRelease,
@@ -53,6 +61,8 @@ class InspectorConfig {
     Set<String>? redactBodyKeys,
     String? redactionReplacement,
     String? androidNotificationIcon,
+    bool? hostManagedNotifications,
+    List<int>? encryptionKey,
   }) => InspectorConfig(
     enableOnRelease: enableOnRelease ?? this.enableOnRelease,
     showInAppNotification: showInAppNotification ?? this.showInAppNotification,
@@ -71,6 +81,9 @@ class InspectorConfig {
     redactionReplacement: redactionReplacement ?? this.redactionReplacement,
     androidNotificationIcon:
         androidNotificationIcon ?? this.androidNotificationIcon,
+    hostManagedNotifications:
+        hostManagedNotifications ?? this.hostManagedNotifications,
+    encryptionKey: encryptionKey ?? this.encryptionKey,
   );
 }
 

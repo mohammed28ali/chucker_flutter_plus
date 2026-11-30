@@ -1,5 +1,6 @@
-import 'redaction_defaults.dart';
 import 'dart:convert';
+
+import 'redaction_defaults.dart';
 
 /// Redacts common secrets from headers and nested JSON-like values.
 class LogRedactor {
@@ -31,6 +32,35 @@ class LogRedactor {
       }
     }
     return redactValue(input);
+  }
+
+  /// Redacts URL user information and sensitive query parameters.
+  Uri redactUri(Uri uri) {
+    final sensitive = <String>{...sensitiveHeaders, ...sensitiveJsonKeys};
+    final query = <String, List<String>>{};
+    for (final entry in uri.queryParametersAll.entries) {
+      query[entry.key] = _contains(sensitive, entry.key)
+          ? <String>[replacement]
+          : entry.value;
+    }
+    final safeUri = uri.replace(
+      userInfo: uri.userInfo.isEmpty ? null : replacement,
+      queryParameters: query.isEmpty ? null : query,
+    );
+    return query.isEmpty ? safeUri.replace(query: null) : safeUri;
+  }
+
+  String redactText(String text) {
+    // URLs may be embedded in exception messages and stack traces.
+    return text.replaceAllMapped(RegExp("https?://[^\\s\\\"'<>]+"), (match) {
+      final source = match.group(0)!;
+      try {
+        final uri = Uri.parse(source);
+        return redactUri(uri).toString();
+      } on FormatException {
+        return source;
+      }
+    });
   }
 
   Object? redactValue(Object? value) {

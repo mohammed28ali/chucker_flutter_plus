@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Migrate legacy settings schema v1 by dropping saved defaults that cannot be
+  distinguished from explicit user choices. Users who customized settings in
+  v1 must choose them again; current code defaults then take effect.
+- Added host-managed notification initialization, URL secret redaction, indexed
+  endpoint metrics, and optional encrypted history.
+
 ## 1.1.8
 
 - Improved the settings Danger Zone with a prominent destructive action and confirmation dialog.

@@ -42,6 +42,16 @@ void main() {
     expect(ChuckerFlutterPlus.settings.value.maximumEntries, 50);
   });
 
+  test('initialize does not persist code values as user overrides', () async {
+    await ChuckerFlutterPlus.initialize(
+      maximumEntries: 75,
+      showInAppNotification: false,
+      showStatusBarNotification: false,
+    );
+
+    expect(ChuckerFlutterPlus.settings.userOverrides, isEmpty);
+  });
+
   test(
     'updateConfig preserves custom rules and configured retention',
     () async {

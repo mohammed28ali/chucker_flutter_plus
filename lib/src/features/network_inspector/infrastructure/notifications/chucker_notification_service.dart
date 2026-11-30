@@ -37,6 +37,7 @@ class ChuckerNotificationService {
   Future<bool> initialize({
     String channelName = 'Network inspector',
     String androidIcon = defaultAndroidIcon,
+    bool hostManaged = false,
   }) async {
     if (androidIcon.trim().isEmpty) {
       throw ArgumentError.value(
@@ -46,6 +47,10 @@ class ChuckerNotificationService {
       );
     }
     _initialized = false;
+    if (hostManaged) {
+      _initialized = true;
+      return true;
+    }
     try {
       await _plugin.initialize(
         settings: InitializationSettings(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'dart:convert';
 
 import '../../../config/dependency_injection/chucker_dependencies.dart';
+import '../data/repositories/network_transaction_repository_impl.dart';
 import '../../../core/routes/routes.dart';
 import '../domain/entities/network_transaction.dart';
 import '../infrastructure/body_capture.dart';
@@ -74,6 +75,8 @@ class ChuckerFlutterPlus {
     String notificationChannelName = 'Network inspector',
     String androidNotificationIcon =
         ChuckerNotificationService.defaultAndroidIcon,
+    bool hostManagedNotifications = false,
+    List<int>? encryptionKey,
     Set<String> redactHeaders = RedactionDefaults.headers,
     Set<String> redactBodyKeys = RedactionDefaults.bodyKeys,
     String redactionReplacement = RedactionDefaults.inspectorReplacement,
@@ -81,21 +84,35 @@ class ChuckerFlutterPlus {
     void Function(String? payload)? onUnrecognizedNotificationPayload,
   }) async {
     await settings.load();
-    final stored = settings.hasSavedSettings ? settings.value : null;
-    final effectiveSettings =
-        stored ??
-        InspectorSettings(
-          inAppBanner: showInAppNotification,
-          systemNotifications: showStatusBarNotification ?? enableNotifications,
-          statusBarWhileForeground: statusBarWhileForeground,
-          bannerDuration: inAppNotificationDuration,
-          bannerPosition: inAppNotificationPosition,
-          onlyErrors: notifyOnlyOnError,
-          maximumEntries: maximumEntries,
-        );
+    final saved = settings.value;
+    final overrides = settings.userOverrides;
+    final effectiveSettings = InspectorSettings(
+      inAppBanner: overrides.contains('banner')
+          ? saved.inAppBanner
+          : showInAppNotification,
+      systemNotifications: overrides.contains('system')
+          ? saved.systemNotifications
+          : showStatusBarNotification ?? enableNotifications,
+      statusBarWhileForeground: overrides.contains('statusForeground')
+          ? saved.statusBarWhileForeground
+          : statusBarWhileForeground,
+      bannerDuration: overrides.contains('duration')
+          ? saved.bannerDuration
+          : inAppNotificationDuration,
+      bannerPosition: overrides.contains('position')
+          ? saved.bannerPosition
+          : inAppNotificationPosition,
+      onlyErrors: overrides.contains('errors')
+          ? saved.onlyErrors
+          : notifyOnlyOnError,
+      maximumEntries: overrides.contains('max')
+          ? saved.maximumEntries
+          : maximumEntries,
+    );
     configure(
       maximumEntries: effectiveSettings.maximumEntries,
       retention: retention,
+      encryptionKey: encryptionKey,
       enableOnRelease: enableOnRelease,
       redactHeaders: redactHeaders,
       redactBodyKeys: redactBodyKeys,
@@ -120,22 +137,29 @@ class ChuckerFlutterPlus {
       await _notifications!.initialize(
         channelName: notificationChannelName,
         androidIcon: androidNotificationIcon,
+        hostManaged: hostManagedNotifications,
       );
     }
-    if (!settings.hasSavedSettings) await settings.save(effectiveSettings);
   }
 
   static void configure({
-    int maximumEntries = 100,
+    int? maximumEntries,
     Duration? retention,
     bool? enableOnRelease,
     Set<String>? redactHeaders,
     Set<String>? redactBodyKeys,
     String? redactionReplacement,
+    List<int>? encryptionKey,
   }) {
-    if (maximumEntries < 0) {
+    final effectiveMaximumEntries =
+        maximumEntries ??
+        (_dependencies.transactions is NetworkTransactionRepositoryImpl
+            ? (_dependencies.transactions as NetworkTransactionRepositoryImpl)
+                  .maximumEntries
+            : 100);
+    if (effectiveMaximumEntries < 0) {
       throw ArgumentError.value(
-        maximumEntries,
+        effectiveMaximumEntries,
         'maximumEntries',
         'Must not be negative.',
       );
@@ -150,10 +174,17 @@ class ChuckerFlutterPlus {
         .toSet();
     ChuckerFlutterPlus.redactionReplacement =
         redactionReplacement ?? ChuckerFlutterPlus.redactionReplacement;
-    _dependencies = ChuckerDependencies.create(
-      maximumEntries: maximumEntries,
-      retention: _configuredRetention,
-    );
+    final current = _dependencies.transactions;
+    if (current is NetworkTransactionRepositoryImpl) {
+      current.maximumEntries = effectiveMaximumEntries;
+      current.retention = _configuredRetention;
+    } else {
+      _dependencies = ChuckerDependencies.create(
+        maximumEntries: effectiveMaximumEntries,
+        retention: _configuredRetention,
+        encryptionKey: encryptionKey,
+      );
+    }
   }
 
   static Map<String, String> redactHeaders(Map<String, String> headers) =>
@@ -175,18 +206,20 @@ class ChuckerFlutterPlus {
       );
 
   static Uri redactUri(Uri uri) {
-    final sensitive = {
-      ...sensitiveBodyKeys,
-      ...sensitiveHeaders,
-    }.map(_normalizeKey).toSet();
-    return uri.replace(
-      queryParameters: {
-        for (final entry in uri.queryParametersAll.entries)
-          entry.key: sensitive.contains(_normalizeKey(entry.key))
-              ? redactionReplacement
-              : entry.value,
-      },
-    );
+    return LogRedactor(
+      sensitiveHeaders: sensitiveHeaders,
+      sensitiveJsonKeys: sensitiveBodyKeys,
+      replacement: redactionReplacement,
+    ).redactUri(uri);
+  }
+
+  static String? redactUriText(String? value) {
+    if (value == null) return null;
+    return LogRedactor(
+      sensitiveHeaders: sensitiveHeaders,
+      sensitiveJsonKeys: sensitiveBodyKeys,
+      replacement: redactionReplacement,
+    ).redactText(value);
   }
 
   static bool uriContainsRedactionMarker(Uri uri, [String? marker]) {
@@ -207,9 +240,6 @@ class ChuckerFlutterPlus {
       return false;
     }
   }
-
-  static String _normalizeKey(String value) =>
-      value.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
 
   static void showChuckerScreen([BuildContext? context]) =>
       showInspector(context);
@@ -370,7 +400,7 @@ class ChuckerFlutterPlus {
             'responseHeaders': t.responseHeaders,
             'requestBody': t.rawRequestBody,
             'responseBody': t.rawResponseBody,
-            'error': t.error,
+            'error': redactUriText(t.error),
           },
         )
         .toList(),
@@ -390,13 +420,15 @@ class Inspector {
     void Function(String? payload)? onUnrecognizedNotificationPayload,
   }) async {
     await ChuckerFlutterPlus.initialize(
-      maximumEntries: config.maximumEntries,
+      maximumEntries: config.maximumEntries ?? 100,
       enableOnRelease: config.enableOnRelease,
       redactHeaders: config.redactHeaders,
       redactBodyKeys: config.redactBodyKeys,
       redactionReplacement: config.redactionReplacement,
       enableNotifications: config.showStatusBarNotification,
       androidNotificationIcon: config.androidNotificationIcon,
+      hostManagedNotifications: config.hostManagedNotifications,
+      encryptionKey: config.encryptionKey,
       navigatorKey: navigatorKey,
       onUnrecognizedNotificationPayload: onUnrecognizedNotificationPayload,
     );
@@ -407,25 +439,31 @@ class Inspector {
     if (config.showStatusBarNotification &&
         ChuckerFlutterPlus._notifications == null) {
       await ChuckerFlutterPlus.initialize(
-        maximumEntries: config.maximumEntries,
+        maximumEntries: config.maximumEntries ?? 100,
         enableNotifications: true,
         androidNotificationIcon: config.androidNotificationIcon,
+        hostManagedNotifications: config.hostManagedNotifications,
+        encryptionKey: config.encryptionKey,
       );
     }
-    await ChuckerFlutterPlus.settings.save(
-      InspectorSettings(
-        inAppBanner: config.showInAppNotification,
-        systemNotifications: config.showStatusBarNotification,
-        statusBarWhileForeground: config.statusBarWhileForeground,
-        bannerDuration: config.inAppNotificationDuration,
-        bannerPosition: config.inAppNotificationPosition,
-        onlyErrors: config.notifyOnlyOnError,
-        maximumEntries: config.maximumEntries,
-      ),
+    final previous = ChuckerFlutterPlus.settings.value;
+    ChuckerFlutterPlus.settings.value = InspectorSettings(
+      inAppBanner: config.showInAppNotification,
+      systemNotifications: config.showStatusBarNotification,
+      statusBarWhileForeground: config.statusBarWhileForeground,
+      bannerDuration: config.inAppNotificationDuration,
+      bannerPosition: config.inAppNotificationPosition,
+      onlyErrors: config.notifyOnlyOnError,
+      maximumEntries: config.maximumEntries ?? previous.maximumEntries,
     );
     ChuckerFlutterPlus.showNotification = config.showStatusBarNotification;
     ChuckerFlutterPlus.configure(
-      maximumEntries: config.maximumEntries,
+      maximumEntries:
+          config.maximumEntries ??
+          (ChuckerFlutterPlus.dependencies.transactions
+                  as NetworkTransactionRepositoryImpl)
+              .maximumEntries,
+      encryptionKey: config.encryptionKey,
       enableOnRelease: config.enableOnRelease,
       redactHeaders: config.redactHeaders,
       redactBodyKeys: config.redactBodyKeys,
@@ -490,12 +528,25 @@ class _IsolatedInspectorState extends State<_IsolatedInspector> {
                 DefaultMaterialLocalizations.delegate,
               ],
               child: SafeArea(
-                child: Navigator(
-                  onGenerateRoute: (routeSettings) => AppRoutes.onGenerateRoute(
-                    routeSettings,
-                    dependencies: widget.dependencies,
-                    initialRequestId: widget.requestId,
-                    onClose: ChuckerFlutterPlus.hideInspector,
+                child: PopScope(
+                  canPop: false,
+                  onPopInvokedWithResult: (didPop, result) {
+                    if (didPop) return;
+                    final navigator = Navigator.of(context);
+                    if (navigator.canPop()) {
+                      navigator.pop();
+                    } else {
+                      ChuckerFlutterPlus.hideInspector();
+                    }
+                  },
+                  child: Navigator(
+                    onGenerateRoute: (routeSettings) =>
+                        AppRoutes.onGenerateRoute(
+                          routeSettings,
+                          dependencies: widget.dependencies,
+                          initialRequestId: widget.requestId,
+                          onClose: ChuckerFlutterPlus.hideInspector,
+                        ),
                   ),
                 ),
               ),

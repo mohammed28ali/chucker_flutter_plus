@@ -11,8 +11,8 @@ class NetworkTransactionRepositoryImpl implements NetworkTransactionRepository {
   });
 
   final NetworkTransactionLocalDataSource _localDataSource;
-  final int maximumEntries;
-  final Duration? retention;
+  int maximumEntries;
+  Duration? retention;
   Future<void> _writes = Future<void>.value();
 
   Future<T> _queued<T>(Future<T> Function() action) {
@@ -31,15 +31,44 @@ class NetworkTransactionRepositoryImpl implements NetworkTransactionRepository {
   @override
   Future<void> save(NetworkTransaction transaction) => _queued(() async {
     if (maximumEntries <= 0) return;
-    await _localDataSource.put(NetworkTransactionModel.fromEntity(transaction));
-    await _localDataSource.addEndpointDuration(transaction);
-    final transactions = (await _localDataSource.readAll())
-      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    final retained = _prune(transactions).take(maximumEntries).toSet();
-    for (final item in transactions) {
-      if (!retained.contains(item)) await _localDataSource.delete(item.id);
+    var index = await _localDataSource.readIndex();
+    if (!await _localDataSource.indexIsConsistent) {
+      await _localDataSource.rebuildIndex(await _localDataSource.readAll());
+      index = await _localDataSource.readIndex();
     }
-    await _refreshEndpointDurations();
+    final previousKey = index[transaction.id]?['endpointKey'] as String?;
+    await _localDataSource.put(NetworkTransactionModel.fromEntity(transaction));
+    await _localDataSource.updateIndex(transaction);
+    index = await _localDataSource.readIndex();
+    final entries = index.entries.toList()
+      ..sort(
+        (a, b) => (b.value['startedAt'] as int).compareTo(
+          a.value['startedAt'] as int,
+        ),
+      );
+    final cutoff = retention == null
+        ? null
+        : DateTime.now().subtract(retention!).millisecondsSinceEpoch;
+    final retainedIds = <String>{};
+    for (final entry in entries) {
+      final startedAt = entry.value['startedAt'] as int;
+      if (cutoff != null && startedAt < cutoff) continue;
+      if (retainedIds.length >= maximumEntries) continue;
+      retainedIds.add(entry.key);
+    }
+    final affectedKeys = <String>{
+      transaction.endpointKey,
+      if (previousKey != null) previousKey,
+    };
+    for (final entry in entries) {
+      if (!retainedIds.contains(entry.key)) {
+        final key = entry.value['endpointKey'] as String?;
+        if (key != null) affectedKeys.add(key);
+        await _localDataSource.delete(entry.key);
+        await _localDataSource.deleteIndex(entry.key);
+      }
+    }
+    await _localDataSource.refreshMetricsFromIndex(affectedKeys: affectedKeys);
   });
 
   @override
@@ -49,16 +78,34 @@ class NetworkTransactionRepositoryImpl implements NetworkTransactionRepository {
 
   @override
   Future<void> delete(String id) => _queued(() async {
+    var index = await _localDataSource.readIndex();
+    if (!await _localDataSource.indexIsConsistent) {
+      await _localDataSource.rebuildIndex(await _localDataSource.readAll());
+      index = await _localDataSource.readIndex();
+    }
+    final key = index[id]?['endpointKey'] as String?;
     await _localDataSource.delete(id);
-    await _refreshEndpointDurations();
+    if (key != null) {
+      await _localDataSource.refreshMetricsFromIndex(affectedKeys: {key});
+    }
   });
 
   @override
   Future<void> deleteMany(Iterable<String> ids) => _queued(() async {
+    var index = await _localDataSource.readIndex();
+    if (!await _localDataSource.indexIsConsistent) {
+      await _localDataSource.rebuildIndex(await _localDataSource.readAll());
+      index = await _localDataSource.readIndex();
+    }
+    final keys = <String>{};
     for (final id in ids.toSet()) {
+      final key = index[id]?['endpointKey'] as String?;
+      if (key != null) keys.add(key);
       await _localDataSource.delete(id);
     }
-    await _refreshEndpointDurations();
+    await _localDataSource.refreshMetricsFromIndex(
+      affectedKeys: keys.isEmpty ? null : keys,
+    );
   });
 
   @override
@@ -72,10 +119,5 @@ class NetworkTransactionRepositoryImpl implements NetworkTransactionRepository {
     if (limit == null) return values;
     final cutoff = DateTime.now().subtract(limit);
     return values.where((value) => !value.startedAt.isBefore(cutoff)).toList();
-  }
-
-  Future<void> _refreshEndpointDurations() async {
-    final saved = _prune(await _localDataSource.readAll());
-    await _localDataSource.replaceEndpointDurations(saved);
   }
 }

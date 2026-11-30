@@ -23,31 +23,37 @@ class InspectorSettingsPage extends StatelessWidget {
               title: AppStrings.inAppBanner,
               subtitle: AppStrings.inAppBannerSubtitle,
               value: s.inAppBanner,
-              onChanged: (v) =>
-                  ChuckerFlutterPlus.settings.save(s.copyWith(inAppBanner: v)),
+              onChanged: (v) => ChuckerFlutterPlus.settings.saveOverrides(
+                s.copyWith(inAppBanner: v),
+                const {'banner'},
+              ),
             ),
             _SwitchTile(
               title: AppStrings.systemNotifications,
               subtitle: AppStrings.systemNotificationsSubtitle,
               value: s.systemNotifications,
-              onChanged: (v) => ChuckerFlutterPlus.settings.save(
+              onChanged: (v) => ChuckerFlutterPlus.settings.saveOverrides(
                 s.copyWith(systemNotifications: v),
+                const {'system'},
               ),
             ),
             _SwitchTile(
               title: AppStrings.statusBarWhileForeground,
               subtitle: AppStrings.statusBarWhileForegroundSubtitle,
               value: s.statusBarWhileForeground,
-              onChanged: (v) => ChuckerFlutterPlus.settings.save(
+              onChanged: (v) => ChuckerFlutterPlus.settings.saveOverrides(
                 s.copyWith(statusBarWhileForeground: v),
+                const {'statusForeground'},
               ),
             ),
             _SwitchTile(
               title: AppStrings.notifyOnlyOnError,
               subtitle: AppStrings.notifyOnlyOnErrorSubtitle,
               value: s.onlyErrors,
-              onChanged: (v) =>
-                  ChuckerFlutterPlus.settings.save(s.copyWith(onlyErrors: v)),
+              onChanged: (v) => ChuckerFlutterPlus.settings.saveOverrides(
+                s.copyWith(onlyErrors: v),
+                const {'errors'},
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -83,8 +89,9 @@ class InspectorSettingsPage extends StatelessWidget {
                         .toList(),
                     onChanged: (v) {
                       if (v != null) {
-                        ChuckerFlutterPlus.settings.save(
+                        ChuckerFlutterPlus.settings.saveOverrides(
                           s.copyWith(bannerDuration: Duration(seconds: v)),
+                          const {'duration'},
                         );
                       }
                     },
@@ -132,8 +139,9 @@ class InspectorSettingsPage extends StatelessWidget {
                         .toList(),
                     onChanged: (p) {
                       if (p != null) {
-                        ChuckerFlutterPlus.settings.save(
+                        ChuckerFlutterPlus.settings.saveOverrides(
                           s.copyWith(bannerPosition: p),
+                          const {'position'},
                         );
                       }
                     },
@@ -184,8 +192,9 @@ class InspectorSettingsPage extends StatelessWidget {
                         .toList(),
                     onChanged: (n) async {
                       if (n != null) {
-                        await ChuckerFlutterPlus.settings.save(
+                        await ChuckerFlutterPlus.settings.saveOverrides(
                           s.copyWith(maximumEntries: n),
+                          const {'max'},
                         );
                         ChuckerFlutterPlus.configure(maximumEntries: n);
                       }

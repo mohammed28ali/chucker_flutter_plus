@@ -45,15 +45,15 @@ class RequestShareFormatter {
   static String monospaceBlock(String value) => '```\n$value\n```';
 
   Uri get _url {
-    final uri = _transaction.uri;
-    return uri.hasQuery ? ChuckerFlutterPlus.redactUri(uri) : uri;
+    return ChuckerFlutterPlus.redactUri(_transaction.uri);
   }
 
   List<(String, String)> get _summaryFields => [
     ('Status', '${_transaction.statusCode ?? 'Pending'}'),
     ('Duration', '${_transaction.duration.inMilliseconds} ms'),
     ('Timestamp', _transaction.startedAt.toIso8601String()),
-    if (_transaction.error case final error?) ('Error', error),
+    if (_transaction.error case final error?)
+      ('Error', ChuckerFlutterPlus.redactUriText(error) ?? error),
   ];
 
   String? get _redactedRequestBody => ChuckerFlutterPlus.redactBody(
@@ -90,9 +90,9 @@ class RequestShareFormatter {
 
   static String? _formatHeaders(Map<String, String> headers) {
     if (headers.isEmpty) return null;
-    return ChuckerFlutterPlus.redactHeaders(headers).entries
-        .map((entry) => '${entry.key}: ${entry.value}')
-        .join('\n');
+    return ChuckerFlutterPlus.redactHeaders(
+      headers,
+    ).entries.map((entry) => '${entry.key}: ${entry.value}').join('\n');
   }
 
   static String? _formatBody(String? body) {

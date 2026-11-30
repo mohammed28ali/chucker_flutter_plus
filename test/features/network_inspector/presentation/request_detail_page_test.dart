@@ -57,9 +57,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: RequestDetailPage(transaction: _makeTransaction()),
-      ),
+      MaterialApp(home: RequestDetailPage(transaction: _makeTransaction())),
     );
     await tester.pumpAndSettle();
 

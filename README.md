@@ -75,6 +75,52 @@ final dio = Dio()
   ..interceptors.add(DioNetworkLoggerInterceptor(logger: logger));
 ```
 
+### Notifications when the host app owns initialization
+
+By default Chucker initializes `flutter_local_notifications` and receives its
+tap callbacks. That is convenient for a standalone setup, but the plugin has a
+single initialization callback: whichever code calls `initialize()` last owns
+notification taps. If the host already initializes the plugin, opt into
+host-managed mode so Chucker can display notifications without replacing the
+host callback:
+
+```dart
+final notifications = FlutterLocalNotificationsPlugin();
+await notifications.initialize(
+  const InitializationSettings(
+    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    iOS: DarwinInitializationSettings(),
+  ),
+  onDidReceiveNotificationResponse: (response) {
+    if (ChuckerFlutterPlus.handleNotificationPayload(response.payload)) return;
+    handleAppNotification(response.payload);
+  },
+);
+
+await ChuckerFlutterPlus.initialize(
+  enableNotifications: true,
+  hostManagedNotifications: true,
+);
+```
+
+In host-managed mode the host initializes the plugin before Chucker, requests
+notification permissions, configures each target platform, and forwards tap
+payloads to `handleNotificationPayload()`. The host must also inspect launch
+details and forward the payload that opened the app, since Chucker does not
+replace or inspect the host's tap callback in this mode. Pass the same plugin
+instance if needed by your app; Chucker uses the package plugin singleton to
+show notifications. Initialize in this order: host plugin first, then Chucker.
+
+The default mode remains available when Chucker owns notifications:
+
+```dart
+await ChuckerFlutterPlus.initialize(enableNotifications: true);
+```
+
+Do not initialize the plugin after Chucker in the default mode, or the host
+will replace Chucker's tap callback. Likewise, avoid initializing Chucker after
+the host in default mode, because Chucker would replace the host callback.
+
 For `package:http`, wrap a client:
 
 ```dart
@@ -158,6 +204,22 @@ provides methods to clear history and export it as JSON:
 await ChuckerFlutterPlus.clearLogs();
 final json = await ChuckerFlutterPlus.exportLogs();
 ```
+
+### Encrypting local history
+
+Pass a 32 byte Hive AES key through `initialize()` or `InspectorConfig`:
+
+```dart
+await ChuckerFlutterPlus.initialize(encryptionKey: keyFromSecureStorage);
+```
+
+The request history, endpoint metrics, and request index boxes are encrypted
+with that key. Settings remain unencrypted and contain only inspector UI
+preferences. Keep the key in host secure storage; Chucker never persists or
+logs it. Existing unencrypted boxes cannot be opened as encrypted data: back up
+or clear them explicitly before enabling encryption. A wrong key fails to open
+the box and Chucker does not delete or reset data. Use the same key for the
+process lifetime; changing an already-open box key is rejected.
 
 ### Performance dashboard
 

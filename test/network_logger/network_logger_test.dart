@@ -26,6 +26,49 @@ void main() {
     });
   });
 
+  test(
+    'redacts URL query values, repeated values, and user info in every log',
+    () {
+      final output = <String>[];
+      final logger = NetworkLogger(printer: output.add);
+      final request = NetworkRequestLog(
+        method: 'GET',
+        url: Uri.parse(
+          'https://user:pass@example.test/items?token=one&token=two&client_secret=hidden&id_token=id&ok=yes',
+        ),
+      );
+
+      logger.logRequest(request);
+      logger.logResponse(request, const NetworkResponseLog(statusCode: 200));
+      logger.logError(
+        request,
+        NetworkErrorLog(request: request, error: 'failed ${request.url}'),
+      );
+
+      expect(output, hasLength(3));
+      for (final line in output) {
+        expect(line, isNot(contains('user')));
+        expect(line, isNot(contains('pass')));
+        expect(line, isNot(contains('one')));
+        expect(line, isNot(contains('two')));
+        expect(line, isNot(contains('hidden')));
+        expect(line, isNot(contains('id=')));
+      }
+    },
+  );
+
+  test('redacting a URL without a query does not add a question mark', () {
+    final logger = NetworkLogger(printer: (_) {});
+    final command = logger.curlCommand(
+      NetworkRequestLog(
+        method: 'GET',
+        url: Uri.parse('https://example.test/items'),
+      ),
+    );
+    expect(command, contains('https://example.test/items'));
+    expect(command, isNot(contains('/items?')));
+  });
+
   test('logs request, cURL, response status color, and slow threshold', () {
     final output = <String>[];
     final logger = NetworkLogger(

@@ -416,7 +416,11 @@ class _OverviewTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = transaction;
     final rows = <(String, String, bool)>[
-      (AppStrings.labelUrl, t.uri.toString(), true),
+      (
+        AppStrings.labelUrl,
+        ChuckerFlutterPlus.redactUri(t.uri).toString(),
+        true,
+      ),
       (AppStrings.labelMethod, t.method, false),
       (
         AppStrings.labelStatus,

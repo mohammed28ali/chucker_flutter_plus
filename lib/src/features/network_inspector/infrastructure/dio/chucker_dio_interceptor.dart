@@ -115,8 +115,12 @@ class ChuckerDioInterceptor extends Interceptor {
             : BodyCapture.responseMedia(
                 response.data,
               ).map(NetworkMediaAttachment.fromJson).toList(growable: false),
-        error: error.message ?? error.type.name,
-        stackTrace: error.stackTrace.toString(),
+        error: ChuckerFlutterPlus.redactUriText(
+          error.message ?? error.type.name,
+        ),
+        stackTrace: ChuckerFlutterPlus.redactUriText(
+          error.stackTrace.toString(),
+        ),
       ),
     );
   }

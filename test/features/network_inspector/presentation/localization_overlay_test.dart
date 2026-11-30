@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:chucker_flutter_plus/chucker_flutter_plus.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
@@ -21,6 +22,47 @@ void main() {
   });
 
   tearDown(ChuckerFlutterPlus.hideInspector);
+
+  testWidgets('host Navigator back closes inspector without popping host', (
+    tester,
+  ) async {
+    final key = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: key,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => ChuckerFlutterPlus.showInspector(context),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(key.currentState!.canPop(), isFalse);
+    expect(find.text('Open'), findsOneWidget);
+  });
+
+  testWidgets('Router host back closes inspector and keeps router page', (
+    tester,
+  ) async {
+    final router = RouterConfig<Object>(
+      routerDelegate: _TestRouterDelegate(),
+      routeInformationParser: _TestRouteParser(),
+    );
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Router host'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+  });
 
   tearDownAll(() async {
     await ChuckerFlutterPlus.dispose();
@@ -105,4 +147,43 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+}
+
+class _TestRouteParser extends RouteInformationParser<Object> {
+  @override
+  Future<Object> parseRouteInformation(
+    RouteInformation routeInformation,
+  ) async => routeInformation.uri.path;
+}
+
+class _TestRouterDelegate extends RouterDelegate<Object>
+    with ChangeNotifier, PopNavigatorRouterDelegateMixin<Object> {
+  @override
+  final navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  Object get currentConfiguration => '/';
+
+  @override
+  Future<void> setNewRoutePath(Object configuration) async {}
+
+  @override
+  Widget build(BuildContext context) => Navigator(
+    key: navigatorKey,
+    onGenerateRoute: (_) => MaterialPageRoute<void>(
+      builder: (context) => Scaffold(
+        body: Builder(
+          builder: (context) => Column(
+            children: [
+              const Text('Router host'),
+              TextButton(
+                onPressed: () => ChuckerFlutterPlus.showInspector(context),
+                child: const Text('Open'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

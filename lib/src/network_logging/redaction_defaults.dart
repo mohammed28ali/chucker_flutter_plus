@@ -6,6 +6,8 @@ abstract final class RedactionDefaults {
     'set-cookie',
     'x-api-key',
     'api-key',
+    'proxy-authorization',
+    'x-auth-token',
   };
 
   static const bodyKeys = <String>{
@@ -16,6 +18,8 @@ abstract final class RedactionDefaults {
     'secret',
     'authorization',
     'api_key',
+    'client_secret',
+    'id_token',
   };
 
   static const replacement = '[REDACTED]';

@@ -33,7 +33,7 @@ class NetworkLogger {
   void logRequest(NetworkRequestLog request) => _safe(() {
     if (!_enabled || request.loggingDisabled || !config.logRequests) return;
     final b = StringBuffer(
-      '${config.requestColor}┌─ ${request.method} ${request.url}\n',
+      '${config.requestColor}┌─ ${request.method} ${redactor.redactUri(request.url)}\n',
     );
     if (config.logCurlCommand) b.writeln('│ cURL: ${curlCommand(request)}');
     if (config.logRequestHeaders) {
@@ -70,7 +70,7 @@ class NetworkLogger {
         ? '\x1B[36m'
         : config.responseColor;
     final b = StringBuffer(
-      '$color┌─ ${request.method} ${request.url} [$status] ${duration.inMilliseconds}ms\n',
+      '$color┌─ ${request.method} ${redactor.redactUri(request.url)} [$status] ${duration.inMilliseconds}ms\n',
     );
     if (duration >= config.slowRequestThreshold) {
       b.writeln(
@@ -100,9 +100,11 @@ class NetworkLogger {
     if (!_enabled || request.loggingDisabled || !config.logErrors) return;
     final duration = legacyDuration ?? error.duration;
     final b = StringBuffer(
-      '${config.errorColor}┌─ ${request.method} ${request.url} ERROR ${error.statusCode ?? ''} ${duration.inMilliseconds}ms\n',
+      '${config.errorColor}┌─ ${request.method} ${redactor.redactUri(request.url)} ERROR ${error.statusCode ?? ''} ${duration.inMilliseconds}ms\n',
     );
-    b.writeln('│ ${error.type ?? error.error.runtimeType}: ${error.error}');
+    b.writeln(
+      '│ ${error.type ?? error.error.runtimeType}: ${redactor.redactText(error.error.toString())}',
+    );
     if (config.logResponseHeaders && error.headers.isNotEmpty) {
       b.writeln('│ Headers: ${_json(redactor.redactHeaders(error.headers))}');
     }
@@ -135,7 +137,7 @@ class NetworkLogger {
         .map((key, value) => MapEntry(key, '$value'));
     return CurlCommandBuilder.build(
       method: request.method,
-      url: request.url,
+      url: redactor.redactUri(request.url),
       headers: headers,
       body: request.body == null
           ? null

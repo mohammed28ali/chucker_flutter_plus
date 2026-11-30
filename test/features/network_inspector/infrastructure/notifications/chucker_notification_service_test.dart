@@ -116,6 +116,20 @@ void main() {
     expect(recordedCalls.any((c) => c.method == 'show'), isTrue);
   });
 
+  test(
+    'host-managed mode shows notifications without initializing plugin',
+    () async {
+      mockNotificationsChannel();
+      final service = ChuckerNotificationService();
+
+      expect(await service.initialize(hostManaged: true), isTrue);
+      await service.show(sampleTransaction());
+
+      expect(recordedCalls.any((call) => call.method == 'initialize'), isFalse);
+      expect(recordedCalls.any((call) => call.method == 'show'), isTrue);
+    },
+  );
+
   test('supports configuring a custom Android notification icon', () async {
     mockNotificationsChannel(validIcons: {'ic_stat_chucker'});
 

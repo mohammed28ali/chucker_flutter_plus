@@ -485,7 +485,7 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
               .map(
                 (t) => {
                   'method': t.method,
-                  'url': t.uri.toString(),
+                  'url': ChuckerFlutterPlus.redactUri(t.uri).toString(),
                   'statusCode': t.statusCode,
                   'timestamp': t.startedAt.toIso8601String(),
                   'durationMs': t.duration.inMilliseconds,
@@ -493,7 +493,7 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
                   'responseHeaders': t.responseHeaders,
                   'requestBody': t.rawRequestBody,
                   'responseBody': t.rawResponseBody,
-                  'error': t.error,
+                  'error': ChuckerFlutterPlus.redactUriText(t.error),
                 },
               )
               .toList(),

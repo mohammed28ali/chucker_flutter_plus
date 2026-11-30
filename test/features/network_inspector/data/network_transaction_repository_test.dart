@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:chucker_flutter_plus/src/features/network_inspector/data/datasources/local/network_transaction_local_data_source.dart';
+import 'package:chucker_flutter_plus/src/features/network_inspector/data/models/network_transaction_model.dart';
 import 'package:chucker_flutter_plus/src/features/network_inspector/data/repositories/network_transaction_repository_impl.dart';
 import 'package:chucker_flutter_plus/src/features/network_inspector/domain/entities/network_transaction.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,6 +60,20 @@ void main() {
     expect(await repository.getAll(), isEmpty);
   });
 
+  test('save does not read previously stored transaction bodies', () async {
+    final source = _NoReadLocalDataSource(
+      initializeHive: () async => Hive.init(hiveDirectory.path),
+    );
+    final repository = NetworkTransactionRepositoryImpl(source);
+
+    await repository.save(transaction('first', DateTime.utc(2025)));
+    await repository.save(
+      transaction('second', DateTime.utc(2025).add(const Duration(seconds: 1))),
+    );
+
+    expect(source.readAllCalls, 0);
+  });
+
   test('serializes 100 parallel saves without dropping records', () async {
     final repository = NetworkTransactionRepositoryImpl(
       NetworkTransactionLocalDataSource(
@@ -115,4 +130,14 @@ void main() {
       );
     },
   );
+}
+
+class _NoReadLocalDataSource extends NetworkTransactionLocalDataSource {
+  _NoReadLocalDataSource({super.initializeHive});
+  int readAllCalls = 0;
+  @override
+  Future<List<NetworkTransactionModel>> readAll() async {
+    readAllCalls++;
+    throw StateError('save loaded transaction bodies');
+  }
 }

@@ -21,12 +21,7 @@ class SummaryHeader extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final items = [
-            _Metric(
-              'Total',
-              '$total',
-              Icons.swap_vert_rounded,
-              Colors.blue,
-            ),
+            _Metric('Total', '$total', Icons.swap_vert_rounded, Colors.blue),
             _Metric(
               'Successful',
               '$successes',

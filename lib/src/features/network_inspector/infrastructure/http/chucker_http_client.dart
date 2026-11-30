@@ -136,8 +136,8 @@ class ChuckerHttpClient extends http.BaseClient {
             contentType: request.headers['content-type'],
           ),
           requestBodySize: _requestBodySize(request),
-          error: error.toString(),
-          stackTrace: stackTrace.toString(),
+          error: ChuckerFlutterPlus.redactUriText(error.toString()),
+          stackTrace: ChuckerFlutterPlus.redactUriText(stackTrace.toString()),
         ),
       );
     } catch (_) {

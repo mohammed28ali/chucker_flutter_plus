@@ -557,7 +557,6 @@ class _SpeedHero extends StatelessWidget {
   }
 }
 
-
 class _SpeedGraphPainter extends CustomPainter {
   const _SpeedGraphPainter({required this.samples, required this.color});
   final List<double> samples;

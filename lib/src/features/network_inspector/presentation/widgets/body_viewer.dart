@@ -323,11 +323,7 @@ class _TextBody extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final unconstrained = !wordWrap || hasLongLine;
-        final content = Text(
-          text,
-          style: textStyle,
-          softWrap: !unconstrained,
-        );
+        final content = Text(text, style: textStyle, softWrap: !unconstrained);
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(
@@ -339,8 +335,10 @@ class _TextBody extends StatelessWidget {
           child: unconstrained
               ? content
               : SizedBox(
-                  width: (constraints.maxWidth - AppSizes.paddingLg * 2)
-                      .clamp(0.0, double.infinity),
+                  width: (constraints.maxWidth - AppSizes.paddingLg * 2).clamp(
+                    0.0,
+                    double.infinity,
+                  ),
                   child: content,
                 ),
         );
