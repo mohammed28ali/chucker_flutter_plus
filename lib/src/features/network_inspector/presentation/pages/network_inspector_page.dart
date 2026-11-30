@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:chucker_flutter_plus/src/config/theme/inspector_colors.dart';
 import 'package:chucker_flutter_plus/src/core/core.dart';
@@ -327,17 +329,29 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
           ),
           const PopupMenuItem(
             value: 'settings',
-            child: Text(AppStrings.settings),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.settings_outlined),
+              title: Text(AppStrings.settings),
+            ),
           ),
           const PopupMenuItem(
             value: 'export',
-            child: Text(AppStrings.exportLogs),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.file_download_outlined),
+              title: Text(AppStrings.exportLogs),
+            ),
           ),
           const PopupMenuItem(
             value: 'clear',
-            child: Text(
-              AppStrings.clearAll,
-              style: TextStyle(color: Colors.red),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.delete_outline, color: Colors.red),
+              title: Text(
+                AppStrings.clearAll,
+                style: TextStyle(color: Colors.red),
+              ),
             ),
           ),
         ],
@@ -354,8 +368,25 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
           } else if (v == 'settings') {
             context.pushNamed(Routes.settings);
           } else if (v == 'export') {
-            final json = await ChuckerFlutterPlus.exportLogs();
-            await SharePlus.instance.share(ShareParams(text: json));
+            try {
+              final json = await ChuckerFlutterPlus.exportLogs();
+              await SharePlus.instance.share(
+                ShareParams(
+                  files: [
+                    XFile.fromData(
+                      Uint8List.fromList(utf8.encode(json)),
+                      mimeType: 'application/json',
+                    ),
+                  ],
+                  fileNameOverrides: ['chucker_logs.json'],
+                  text: 'Chucker network logs',
+                ),
+              );
+            } catch (error) {
+              if (mounted) {
+                context.errorSnackBar('Could not export logs: $error');
+              }
+            }
           } else if (v == 'clear') {
             await _clearAll();
           }
@@ -567,15 +598,27 @@ class _SortChip extends StatelessWidget {
       itemBuilder: (_) => [
         const PopupMenuItem(
           value: _SortMode.newest,
-          child: Text(AppStrings.newestFirst),
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.schedule),
+            title: Text(AppStrings.newestFirst),
+          ),
         ),
         const PopupMenuItem(
           value: _SortMode.slowest,
-          child: Text(AppStrings.slowestFirst),
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.timer_outlined),
+            title: Text(AppStrings.slowestFirst),
+          ),
         ),
         const PopupMenuItem(
           value: _SortMode.largest,
-          child: Text(AppStrings.largestFirst),
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.data_usage_outlined),
+            title: Text(AppStrings.largestFirst),
+          ),
         ),
       ],
       child: Container(

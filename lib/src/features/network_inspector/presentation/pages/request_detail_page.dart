@@ -84,15 +84,27 @@ class _RequestDetailPageState extends State<RequestDetailPage>
                 itemBuilder: (_) => [
                   const PopupMenuItem(
                     value: 'copy_curl',
-                    child: Text(AppStrings.copyCurl),
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.terminal),
+                      title: Text(AppStrings.copyCurl),
+                    ),
                   ),
                   const PopupMenuItem(
                     value: 'copy_url',
-                    child: Text(AppStrings.copyUrl),
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.link),
+                      title: Text(AppStrings.copyUrl),
+                    ),
                   ),
                   const PopupMenuItem(
                     value: 'share_json',
-                    child: Text(AppStrings.shareAsJson),
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.data_object),
+                      title: Text(AppStrings.shareAsJson),
+                    ),
                   ),
                 ],
                 onSelected: (v) {
