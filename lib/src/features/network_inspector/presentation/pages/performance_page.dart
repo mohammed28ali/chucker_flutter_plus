@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../config/dependency_injection/chucker_dependencies.dart';
+import '../../../../core/core.dart';
 import '../../domain/entities/network_transaction.dart';
 import '../widgets/section_card.dart';
 
@@ -159,9 +160,56 @@ class _PerformanceContent extends StatelessWidget {
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: Text('${transaction.method} ${transaction.uri}'),
+                  title: Row(
+                    children: [
+                      Text(
+                        transaction.method,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                _lastPathSegment(
+                                  transaction.uri.toString(),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      color: Theme.of(context).colorScheme.primary,
+                                      decoration: TextDecoration.underline,
+                                      decorationColor: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.open_in_new,
+                              size: 14,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                   subtitle: Text(transaction.host),
                   trailing: Text('${transaction.duration.inMilliseconds} ms'),
+                  onTap: () => context.pushNamed(
+                    Routes.requestDetail,
+                    arguments: transaction,
+                  ),
                 );
               }).toList(),
             ),
@@ -173,6 +221,13 @@ class _PerformanceContent extends StatelessWidget {
 
   static int _percentile(List<int> sorted, double percentile) =>
       sorted[((sorted.length - 1) * percentile).ceil()];
+
+  static String _lastPathSegment(String uri) {
+    final path = Uri.tryParse(uri)?.path ?? uri.split('?').first;
+    final segments = path.split('/').where((segment) => segment.isNotEmpty);
+    final lastSegment = segments.isEmpty ? '' : segments.last;
+    return lastSegment.isEmpty ? '/' : '/$lastSegment';
+  }
 
   static String _formatBytes(int bytes) {
     if (bytes < 1024) return '$bytes B';
