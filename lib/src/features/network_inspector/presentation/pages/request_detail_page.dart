@@ -37,7 +37,6 @@ class _RequestDetailPageState extends State<RequestDetailPage>
       const _TabDef(AppStrings.tabOverview, Icons.info_outline),
       const _TabDef(AppStrings.tabRequest, Icons.upload_outlined),
       const _TabDef(AppStrings.tabResponse, Icons.download_outlined),
-      const _TabDef(AppStrings.tabRaw, Icons.code),
       if (t.error != null)
         const _TabDef(AppStrings.tabError, Icons.error_outline),
       if (_isMedia(t) || _multipartAttachments(t.rawRequestBody).isNotEmpty)
@@ -152,7 +151,6 @@ class _RequestDetailPageState extends State<RequestDetailPage>
       AppStrings.tabOverview => _OverviewTab(transaction: t),
       AppStrings.tabRequest => _RequestTab(transaction: t),
       AppStrings.tabResponse => _ResponseTab(transaction: t),
-      AppStrings.tabRaw => _RawTab(transaction: t),
       AppStrings.tabError => _ErrorTab(transaction: t),
       AppStrings.tabMedia => _MediaTab(transaction: t),
       _ => const SizedBox.shrink(),
@@ -461,54 +459,19 @@ String? _headerValue(Map<String, String> headers, String name) {
 
 // ── Response tab ──────────────────────────────────────────────────────────────
 
-class _ResponseTab extends StatelessWidget {
+class _ResponseTab extends StatefulWidget {
   const _ResponseTab({required this.transaction});
   final NetworkTransaction transaction;
 
   @override
-  Widget build(BuildContext context) {
-    final t = transaction;
-    return ListView(
-      padding: const EdgeInsets.all(AppSizes.paddingLg),
-      children: [
-        HeadersSection(
-          headers: t.responseHeaders,
-          title: AppStrings.labelResponseHeaders,
-          sensitiveKeys: ChuckerFlutterPlus.sensitiveHeaders,
-        ),
-        const SizedBox(height: AppSizes.gap12),
-        SectionCard(
-          title: AppStrings.responseBodyLabel,
-          padding: EdgeInsets.zero,
-          child: BodyViewer(
-            body: t.rawResponseBody,
-            contentType:
-                t.contentType ??
-                t.responseHeaders['content-type'] ??
-                t.responseHeaders['Content-Type'],
-            truncated: t.responseBodyTruncated,
-            label: AppStrings.responseBodyLabel,
-          ),
-        ),
-      ],
-    );
-  }
+  State<_ResponseTab> createState() => _ResponseTabState();
 }
 
-// ── Raw tab ────────────────────────────────────────────────────────────────────
-
-class _RawTab extends StatefulWidget {
-  const _RawTab({required this.transaction});
-  final NetworkTransaction transaction;
-  @override
-  State<_RawTab> createState() => _RawTabState();
-}
-
-class _RawTabState extends State<_RawTab> {
+class _ResponseTabState extends State<_ResponseTab> {
   bool _formatted = false;
 
-  String _formatIfJson(String? raw) {
-    if (raw == null) return '—';
+  String? _formatIfJson(String? raw) {
+    if (raw == null || raw.isEmpty) return raw;
     if (!_formatted) return raw;
     try {
       return const JsonEncoder.withIndent('  ').convert(jsonDecode(raw));
@@ -524,77 +487,50 @@ class _RawTabState extends State<_RawTab> {
     return ListView(
       padding: const EdgeInsets.all(AppSizes.paddingLg),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                AppStrings.rawPayloads,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            Row(
-              children: [
-                const Text(
-                  AppStrings.labelFormatted,
-                  style: TextStyle(fontSize: AppSizes.textBase),
-                ),
-                Switch(
-                  value: _formatted,
-                  thumbColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? Theme.of(context).colorScheme.onPrimary
-                        : null,
+        HeadersSection(
+          headers: t.responseHeaders,
+          title: AppStrings.labelResponseHeaders,
+          sensitiveKeys: ChuckerFlutterPlus.sensitiveHeaders,
+        ),
+        const SizedBox(height: AppSizes.gap12),
+        SectionCard(
+          title: AppStrings.responseBodyLabel,
+          padding: EdgeInsets.zero,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Spacer(),
+                  const Text(
+                    AppStrings.labelFormatted,
+                    style: TextStyle(fontSize: AppSizes.textBase),
                   ),
-                  onChanged: (v) => setState(() => _formatted = v),
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSizes.gap12),
-        SectionCard(
-          title: AppStrings.tabRequest,
-          padding: EdgeInsets.zero,
-          child: _RawText(text: _formatIfJson(t.rawRequestBody)),
-        ),
-        const SizedBox(height: AppSizes.gap12),
-        SectionCard(
-          title: AppStrings.tabResponse,
-          padding: EdgeInsets.zero,
-          child: _RawText(text: _formatIfJson(t.rawResponseBody)),
-        ),
-      ],
-    );
-  }
-}
-
-class _RawText extends StatelessWidget {
-  const _RawText({required this.text});
-  final String text;
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(AppSizes.paddingLg),
-      child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: constraints.maxWidth),
-            child: SelectableText(
-              text,
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: AppSizes.textMd,
-                height: 1.6,
-                color: theme.colorScheme.onSurface,
+                  Switch(
+                    value: _formatted,
+                    thumbColor: WidgetStateProperty.resolveWith(
+                      (states) => states.contains(WidgetState.selected)
+                          ? theme.colorScheme.onPrimary
+                          : null,
+                    ),
+                    onChanged: (value) => setState(() => _formatted = value),
+                  ),
+                ],
               ),
-            ),
+              BodyViewer(
+                body: _formatIfJson(t.rawResponseBody),
+                contentType:
+                    t.contentType ??
+                    t.responseHeaders['content-type'] ??
+                    t.responseHeaders['Content-Type'],
+                truncated: t.responseBodyTruncated,
+                label: AppStrings.responseBodyLabel,
+              ),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

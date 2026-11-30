@@ -5,7 +5,7 @@ import 'package:chucker_flutter_plus/src/core/core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-enum _ViewMode { tree, pretty }
+enum _ViewMode { tree, pretty, raw }
 
 class BodyViewer extends StatefulWidget {
   const BodyViewer({
@@ -33,8 +33,7 @@ class _BodyViewerState extends State<BodyViewer> {
   bool get _isJson {
     final ct = widget.contentType?.toLowerCase() ?? '';
     if (ct.contains('json')) return true;
-    final b = widget.body?.trim() ?? '';
-    return b.startsWith('{') || b.startsWith('[');
+    return parsedJson != null;
   }
 
   bool get _isFormData {
@@ -44,6 +43,16 @@ class _BodyViewerState extends State<BodyViewer> {
 
   Object? _parsedJson;
   bool _parseAttempted = false;
+
+  @override
+  void didUpdateWidget(covariant BodyViewer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.body != widget.body ||
+        oldWidget.contentType != widget.contentType) {
+      _parseAttempted = false;
+      _parsedJson = null;
+    }
+  }
 
   Object? get parsedJson {
     if (!_parseAttempted) {
@@ -56,6 +65,8 @@ class _BodyViewerState extends State<BodyViewer> {
     }
     return _parsedJson;
   }
+
+  bool get _hasJsonTree => _isJson && parsedJson != null;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +91,7 @@ class _BodyViewerState extends State<BodyViewer> {
       children: [
         // Toolbar
         _Toolbar(
-          isJson: _isJson,
+          isJson: _hasJsonTree,
           mode: _mode,
           wordWrap: _wordWrap,
           showLineNumbers: _showLineNumbers,
@@ -128,7 +139,7 @@ class _BodyViewerState extends State<BodyViewer> {
             ),
           ),
         // Content
-        if (_isJson && _mode == _ViewMode.tree && parsedJson != null)
+        if (_hasJsonTree && _mode == _ViewMode.tree)
           _JsonTree(json: parsedJson!)
         else if (_isFormData)
           _FormDataTable(body: body)
@@ -203,6 +214,8 @@ class _Toolbar extends StatelessWidget {
               mode,
               onModeChange,
             ),
+            const SizedBox(width: AppSizes.gap4),
+            _ModeButton('Raw', _ViewMode.raw, mode, onModeChange),
             const SizedBox(width: AppSizes.gap8),
           ],
           const Spacer(),
@@ -307,26 +320,31 @@ class _TextBody extends StatelessWidget {
     );
     final text = showLineNumbers ? _numberedText(lines) : body;
     final hasLongLine = lines.any((line) => line.length > 120);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(
-        AppSizes.paddingLg,
-        0,
-        AppSizes.paddingLg,
-        AppSizes.paddingLg,
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final unconstrained = !wordWrap || hasLongLine;
-          final content = Text(
-            text,
-            style: textStyle,
-            softWrap: !unconstrained,
-          );
-          if (unconstrained) return content;
-          return SizedBox(width: constraints.maxWidth, child: content);
-        },
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final unconstrained = !wordWrap || hasLongLine;
+        final content = Text(
+          text,
+          style: textStyle,
+          softWrap: !unconstrained,
+        );
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(
+            AppSizes.paddingLg,
+            0,
+            AppSizes.paddingLg,
+            AppSizes.paddingLg,
+          ),
+          child: unconstrained
+              ? content
+              : SizedBox(
+                  width: (constraints.maxWidth - AppSizes.paddingLg * 2)
+                      .clamp(0.0, double.infinity),
+                  child: content,
+                ),
+        );
+      },
     );
   }
 

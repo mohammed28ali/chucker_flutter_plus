@@ -25,7 +25,7 @@ class SummaryHeader extends StatelessWidget {
               'Total',
               '$total',
               Icons.swap_vert_rounded,
-              InspectorColors.primary,
+              Colors.blue,
             ),
             _Metric(
               'Successful',
