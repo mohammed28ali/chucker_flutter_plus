@@ -7,6 +7,11 @@ stores a bounded local request history, shows in-app banners, and can post
 optional system notifications. It supports Dio and `package:http` capture, plus
 a separate console logger for Dio, Chopper, and `package:http`.
 
+## Demo
+
+[![Watch the Chucker Flutter Plus demo](https://img.youtube.com/vi/DIOcn0NdYxY/hqdefault.jpg)](https://youtube.com/shorts/DIOcn0NdYxY)
+
+[Watch the demo on YouTube](https://youtube.com/shorts/DIOcn0NdYxY)
 
 ## Install
 
