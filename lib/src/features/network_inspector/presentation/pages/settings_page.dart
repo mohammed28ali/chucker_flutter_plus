@@ -196,27 +196,9 @@ class InspectorSettingsPage extends StatelessWidget {
             ),
 
             // ── Danger Zone ──────────────────────────────────────────────────
-            const Divider(
-              height: AppSizes.gap32,
-              indent: AppSizes.paddingLg,
-              endIndent: AppSizes.paddingLg,
-            ),
-            const _SectionHeader(AppStrings.sectionDangerZone),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSizes.paddingLg,
-                vertical: AppSizes.paddingSm,
-              ),
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: theme.colorScheme.error,
-                  side: BorderSide(color: theme.colorScheme.error),
-                  minimumSize: const Size(double.infinity, 48),
-                ),
-                icon: const Icon(Icons.delete_forever_outlined),
-                label: const Text(AppStrings.clearAllCapturedRequests),
-                onPressed: () => _confirmClear(context),
-              ),
+            _DangerZone(
+              title: AppStrings.sectionDangerZone,
+              onConfirm: () => _confirmClear(context),
             ),
             const SizedBox(height: AppSizes.gap24),
           ],
@@ -228,6 +210,9 @@ class InspectorSettingsPage extends StatelessWidget {
   Future<void> _confirmClear(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
+      // Settings is shown inside the inspector's nested Navigator. Keep the
+      // confirmation in that package navigator instead of the host app.
+      useRootNavigator: false,
       builder: (_) => AlertDialog(
         title: const Text(AppStrings.clearLogsTitle),
         content: const Text(AppStrings.clearLogsMessage),
@@ -252,6 +237,102 @@ class InspectorSettingsPage extends StatelessWidget {
         context.successSnackBar(AppStrings.allLogsCleared);
       }
     }
+  }
+}
+
+class _DangerZone extends StatefulWidget {
+  const _DangerZone({required this.title, required this.onConfirm});
+
+  final String title;
+  final VoidCallback onConfirm;
+
+  @override
+  State<_DangerZone> createState() => _DangerZoneState();
+}
+
+class _DangerZoneState extends State<_DangerZone> {
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSizes.paddingLg,
+        AppSizes.gap24,
+        AppSizes.paddingLg,
+        AppSizes.gap24,
+      ),
+      child: Material(
+        color: colors.errorContainer.withValues(alpha: .3),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+          side: BorderSide(color: colors.error.withValues(alpha: .55)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSizes.paddingMd),
+              child: Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: colors.error),
+                  const SizedBox(width: AppSizes.paddingMd),
+                  Expanded(
+                    child: Text(
+                      widget.title.toUpperCase(),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: colors.error,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: colors.error.withValues(alpha: .25)),
+            Padding(
+              padding: const EdgeInsets.all(AppSizes.paddingMd),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Clear all captured requests',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSizes.gap2),
+                  Text(
+                    'This permanently deletes all captured requests.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: AppSizes.paddingMd),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        foregroundColor: colors.onError,
+                        backgroundColor: colors.error,
+                        minimumSize: const Size(double.infinity, 52),
+                      ),
+                      icon: const Icon(Icons.delete_forever_outlined),
+                      label: const Text(AppStrings.clearAllCapturedRequests),
+                      onPressed: widget.onConfirm,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

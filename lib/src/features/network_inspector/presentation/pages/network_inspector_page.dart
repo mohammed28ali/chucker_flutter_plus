@@ -73,6 +73,10 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
   Future<void> _clearAll() async {
     final ok = await showDialog<bool>(
       context: context,
+      // The inspector is hosted in its own nested Navigator inside an
+      // OverlayEntry. Keep this dialog on that Navigator so it is rendered
+      // within the package inspector instead of over the host app.
+      useRootNavigator: false,
       builder: (_) => AlertDialog(
         title: const Text(AppStrings.clearLogsTitle),
         content: const Text(AppStrings.clearLogsMessage),
