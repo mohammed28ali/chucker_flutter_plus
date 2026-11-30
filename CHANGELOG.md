@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.11
+
+- Improved media type parsing in `BodyCapture` and removed an unused import in `EndpointRequestsPage`.
+- Updated `README.md` with a YouTube Shorts demo section, flat-square badges, a features overview, and a table of contents.
+
 ## 1.1.10
 
 - Added a filterable request history screen for each slow endpoint, with search,
