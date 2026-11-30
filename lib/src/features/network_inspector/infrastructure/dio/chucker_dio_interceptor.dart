@@ -68,6 +68,9 @@ class ChuckerDioInterceptor extends Interceptor {
         contentType: response.headers.value('content-type'),
         imageWidth: dimensions.$1,
         imageHeight: dimensions.$2,
+        responseMedia: BodyCapture.responseMedia(
+          response.data,
+        ).map(NetworkMediaAttachment.fromJson).toList(growable: false),
       ),
     );
   }
@@ -107,6 +110,11 @@ class ChuckerDioInterceptor extends Interceptor {
         ),
         responseBodySize: response == null ? 0 : _responseSize(response),
         contentType: response?.headers.value('content-type'),
+        responseMedia: response == null
+            ? const []
+            : BodyCapture.responseMedia(
+                response.data,
+              ).map(NetworkMediaAttachment.fromJson).toList(growable: false),
         error: error.message ?? error.type.name,
         stackTrace: error.stackTrace.toString(),
       ),

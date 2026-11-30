@@ -104,6 +104,9 @@ class ChuckerHttpClient extends http.BaseClient {
           contentType: contentType,
           imageWidth: dimensions.$1,
           imageHeight: dimensions.$2,
+          responseMedia: BodyCapture.responseMedia(
+            BodyCapture.responseRaw(bytes, contentType),
+          ).map(NetworkMediaAttachment.fromJson).toList(growable: false),
         ),
       );
     } catch (_) {

@@ -14,6 +14,7 @@ class KeyValueRow extends StatelessWidget {
     this.onReveal,
     this.muted = false,
     this.copyable = true,
+    this.valueColor,
   });
 
   final String label;
@@ -23,6 +24,7 @@ class KeyValueRow extends StatelessWidget {
   final bool muted;
   final bool copyable;
   final VoidCallback? onReveal;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +38,7 @@ class KeyValueRow extends StatelessWidget {
       fontFamily: monospace ? 'monospace' : null,
       color: muted
           ? theme.colorScheme.onSurfaceVariant
-          : theme.colorScheme.onSurface,
+          : valueColor ?? theme.colorScheme.onSurface,
     );
 
     return Padding(

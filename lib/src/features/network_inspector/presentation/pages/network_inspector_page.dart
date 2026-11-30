@@ -15,6 +15,7 @@ import '../widgets/method_chip.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/summary_header.dart';
 import '../../../../network_logging/curl_command_builder.dart';
+import '../utils/execution_time_color.dart';
 
 // ── Sort options ────────────────────────────────────────────────────────────
 
@@ -145,7 +146,13 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
   }
 
   void _openDetail(BuildContext context, NetworkTransaction t) {
-    context.pushNamed(Routes.requestDetail, arguments: t);
+    context.pushNamed(
+      Routes.requestDetail,
+      arguments: {
+        'transaction': t,
+        'repository': widget.dependencies.transactions,
+      },
+    );
   }
 
   @override
@@ -908,7 +915,7 @@ class _TransactionTile extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: _durationColor(t.duration, theme),
+                        color: getExecutionTimeColor(t.duration.inMilliseconds),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -937,12 +944,6 @@ class _TransactionTile extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Color _durationColor(Duration d, ThemeData theme) {
-    if (d.inMilliseconds < 300) return InspectorColors.status2xx;
-    if (d.inMilliseconds < 1000) return InspectorColors.status4xx;
-    return InspectorColors.status5xx;
   }
 
   String _formatDuration(Duration d) {

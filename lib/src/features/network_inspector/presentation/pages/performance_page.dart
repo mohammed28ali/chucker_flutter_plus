@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../config/dependency_injection/chucker_dependencies.dart';
 import '../../../../core/core.dart';
 import '../../domain/entities/network_transaction.dart';
+import '../../domain/repositories/network_transaction_repository.dart';
 import '../widgets/section_card.dart';
+import '../utils/execution_time_color.dart';
 
 /// Charts and summaries derived from the locally captured request history.
 class PerformancePage extends StatefulWidget {
@@ -52,21 +54,30 @@ class _PerformancePageState extends State<PerformancePage> {
         if (transactions.isEmpty) {
           return const Center(child: Text('No captured requests yet'));
         }
-        return _PerformanceContent(transactions: transactions);
+        return _PerformanceContent(
+          transactions: transactions,
+          repository: widget.dependencies.transactions,
+        );
       },
     ),
   );
 }
 
 class _PerformanceContent extends StatelessWidget {
-  const _PerformanceContent({required this.transactions});
+  const _PerformanceContent({
+    required this.transactions,
+    required this.repository,
+  });
   final List<NetworkTransaction> transactions;
+  final NetworkTransactionRepository repository;
 
   @override
   Widget build(BuildContext context) {
     final durations =
         transactions.map((t) => t.duration.inMilliseconds).toList()..sort();
-    final average = durations.reduce((a, b) => a + b) / durations.length;
+    final average = NetworkTransaction.averageDuration(
+      transactions,
+    ).inMilliseconds;
     final errors = transactions.where((t) => !t.succeeded).length;
     final successRate =
         (transactions.length - errors) * 100 / transactions.length;
@@ -80,8 +91,23 @@ class _PerformanceContent extends StatelessWidget {
       methods.update(t.method, (count) => count + 1, ifAbsent: () => 1);
       hostCounts.update(t.host, (count) => count + 1, ifAbsent: () => 1);
     }
-    final slowestRequests = transactions.toList()
-      ..sort((a, b) => b.duration.compareTo(a.duration));
+    final endpointGroups = <String, List<NetworkTransaction>>{};
+    for (final transaction in transactions) {
+      endpointGroups
+          .putIfAbsent(transaction.endpointKey, () => [])
+          .add(transaction);
+    }
+    final slowestEndpoints =
+        endpointGroups.entries
+            .map(
+              (entry) => (
+                transaction: entry.value.first,
+                count: entry.value.length,
+                average: NetworkTransaction.averageDuration(entry.value),
+              ),
+            )
+            .toList()
+          ..sort((a, b) => b.average.compareTo(a.average));
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -99,7 +125,7 @@ class _PerformanceContent extends StatelessWidget {
               _formatBytes(bandwidth),
               Icons.download_outlined,
             ),
-            _MetricData('Avg latency', '${average.round()} ms', Icons.bolt),
+            _MetricData('Avg latency', '$average ms', Icons.bolt),
             _MetricData(
               'P95 latency',
               '${_percentile(durations, .95)} ms',
@@ -152,11 +178,12 @@ class _PerformanceContent extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         SectionCard(
-          title: 'Slowest requests',
+          title: 'Slowest endpoints · average latency',
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Column(
-              children: slowestRequests.take(5).map((transaction) {
+              children: slowestEndpoints.take(5).map((endpoint) {
+                final transaction = endpoint.transaction;
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
@@ -178,14 +205,14 @@ class _PerformanceContent extends StatelessWidget {
                           children: [
                             Flexible(
                               child: Text(
-                                _lastPathSegment(
-                                  transaction.uri.toString(),
-                                ),
+                                transaction.endpointPath,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleSmall
                                     ?.copyWith(
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
                                       decoration: TextDecoration.underline,
                                       decorationColor: Theme.of(
                                         context,
@@ -204,11 +231,23 @@ class _PerformanceContent extends StatelessWidget {
                       ),
                     ],
                   ),
-                  subtitle: Text(transaction.host),
-                  trailing: Text('${transaction.duration.inMilliseconds} ms'),
+                  subtitle: Text(
+                    '${transaction.host} · ${endpoint.count} requests',
+                  ),
+                  trailing: Text(
+                    '${endpoint.average.inMilliseconds} ms avg',
+                    style: TextStyle(
+                      color: getExecutionTimeColor(
+                        endpoint.average.inMilliseconds,
+                      ),
+                    ),
+                  ),
                   onTap: () => context.pushNamed(
                     Routes.requestDetail,
-                    arguments: transaction,
+                    arguments: {
+                      'transaction': transaction,
+                      'repository': repository,
+                    },
                   ),
                 );
               }).toList(),

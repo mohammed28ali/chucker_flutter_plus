@@ -5,6 +5,7 @@ import 'package:chucker_flutter_plus/src/config/dependency_injection/chucker_dep
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/network_inspector/domain/entities/network_transaction.dart';
+import '../../features/network_inspector/domain/repositories/network_transaction_repository.dart';
 import '../../features/network_inspector/presentation/pages/network_inspector_page.dart';
 import '../../features/network_inspector/presentation/pages/request_detail_page.dart';
 import '../../features/network_inspector/presentation/pages/settings_page.dart';
@@ -39,11 +40,20 @@ abstract final class AppRoutes {
         );
 
       case Routes.requestDetail:
-        final transaction = settings.arguments as NetworkTransaction;
+        final args = settings.arguments;
+        final transaction = args is Map
+            ? args['transaction'] as NetworkTransaction
+            : args as NetworkTransaction;
+        final repository = args is Map
+            ? args['repository'] as NetworkTransactionRepository
+            : (dependencies ?? ChuckerDependencies.create()).transactions;
         return PageRouteBuilder<void>(
           settings: settings,
           pageBuilder: (context, animation, secondaryAnimation) =>
-              RequestDetailPage(transaction: transaction),
+              RequestDetailPage(
+                transaction: transaction,
+                transactions: repository,
+              ),
           transitionsBuilder: (context, anim, secondaryAnim, child) =>
               SlideTransition(
                 position:

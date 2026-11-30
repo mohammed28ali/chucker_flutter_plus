@@ -45,6 +45,52 @@ class BodyCapture {
     return rawValue == null ? 0 : utf8.encode(rawValue).length;
   }
 
+  /// Finds image/video data URLs in JSON responses and multipart response parts.
+  static List<Map<String, Object?>> responseMedia(Object? value) {
+    final found = <Map<String, Object?>>[];
+    void visit(Object? item, [String? name]) {
+      if (item is Map) {
+        for (final entry in item.entries) {
+          visit(entry.value, '${entry.key}');
+        }
+      } else if (item is List) {
+        for (var i = 0; i < item.length; i++) {
+          visit(item[i], name == null ? '$i' : '$name[$i]');
+        }
+      } else if (item is String && item.startsWith('data:')) {
+        final comma = item.indexOf(',');
+        if (comma < 0) return;
+        final type = item.substring(
+          5,
+          item.indexOf(';') < 0 ? comma : item.indexOf(';'),
+        );
+        if (!(type.startsWith('image/') || type.startsWith('video/'))) return;
+        try {
+          final bytes = base64Decode(item.substring(comma + 1));
+          found.add({
+            'name': name,
+            'contentType': type,
+            'size': bytes.length,
+            'rawBody': item,
+          });
+        } on FormatException {
+          // Ignore malformed media data URLs.
+        }
+      }
+    }
+
+    if (value is String) {
+      try {
+        visit(jsonDecode(value));
+      } on FormatException {
+        // Non-JSON responses cannot contain structured media parts.
+      }
+    } else {
+      visit(value);
+    }
+    return found;
+  }
+
   static Future<(int?, int?)> imageDimensions(
     Object? value,
     String? contentType,
@@ -79,9 +125,8 @@ class BodyCapture {
       if (file.length <= maximumMultipartPreviewBytes) {
         try {
           final builder = BytesBuilder(copy: false);
-          await for (final chunk in file.isFinalized
-              ? file.clone().finalize()
-              : file.finalize()) {
+          await for (final chunk
+              in file.isFinalized ? file.clone().finalize() : file.finalize()) {
             builder.add(chunk);
           }
           bytes = builder.takeBytes();

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:chucker_flutter_plus/chucker_flutter_plus.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 
@@ -15,11 +16,13 @@ class NetworkTransactionLocalDataSource {
     this.initializeHive,
   });
   static const boxName = 'chucker_flutter_plus_requests';
+  static const endpointMetricsBoxName = 'chucker_flutter_plus_endpoint_metrics';
   final int typeId;
   final int maximumBodyBytes;
   final List<int>? encryptionKey;
   final Future<void> Function()? initializeHive;
   LazyBox<NetworkTransactionModel>? _box;
+  Box<Map>? _endpointMetricsBox;
   Future<void> _writes = Future<void>.value();
 
   Future<T> _queued<T>(Future<T> Function() operation) {
@@ -71,15 +74,79 @@ class NetworkTransactionLocalDataSource {
     await (await _open).put(transaction.id, _truncate(transaction));
   });
 
+  Future<void> addEndpointDuration(NetworkTransaction transaction) =>
+      _queued(() async {
+        await _open;
+        final box = _endpointMetricsBox ??= await Hive.openBox<Map>(
+          endpointMetricsBoxName,
+        );
+        final previous = box.get(transaction.endpointKey);
+        final count = (previous?['count'] as int? ?? 0) + 1;
+        final total =
+            (previous?['totalMicroseconds'] as int? ?? 0) +
+            transaction.duration.inMicroseconds;
+        await box.put(transaction.endpointKey, {
+          'count': count,
+          'totalMicroseconds': total,
+          'averageMicroseconds': (total / count).round(),
+        });
+      });
+
+  Future<void> replaceEndpointDurations(
+    Iterable<NetworkTransaction> transactions,
+  ) => _queued(() async {
+    await _open;
+    final box = _endpointMetricsBox ??= await Hive.openBox<Map>(
+      endpointMetricsBoxName,
+    );
+    final aggregates = <String, (int, int)>{};
+    for (final transaction in transactions) {
+      final current = aggregates[transaction.endpointKey] ?? (0, 0);
+      aggregates[transaction.endpointKey] = (
+        current.$1 + 1,
+        current.$2 + transaction.duration.inMicroseconds,
+      );
+    }
+    await box.clear();
+    for (final entry in aggregates.entries) {
+      final (count, total) = entry.value;
+      await box.put(entry.key, {
+        'count': count,
+        'totalMicroseconds': total,
+        'averageMicroseconds': (total / count).round(),
+      });
+    }
+  });
+
+  Future<Duration?> endpointAverageDuration(
+    NetworkTransaction transaction,
+  ) async {
+    await _open;
+    final box = _endpointMetricsBox ??= await Hive.openBox<Map>(
+      endpointMetricsBoxName,
+    );
+    final average =
+        box.get(transaction.endpointKey)?['averageMicroseconds'] as int?;
+    return average == null ? null : Duration(microseconds: average);
+  }
+
   Future<void> delete(String id) => _queued(() async {
     await (await _open).delete(id);
   });
 
-  Future<void> clear() => _queued(() async => (await _open).clear());
+  Future<void> clear() => _queued(() async {
+    await (await _open).clear();
+    final metrics = _endpointMetricsBox ??= await Hive.openBox<Map>(
+      endpointMetricsBoxName,
+    );
+    await metrics.clear();
+  });
   Future<void> close() async {
     await _writes;
     await _box?.close();
+    await _endpointMetricsBox?.close();
     _box = null;
+    _endpointMetricsBox = null;
   }
 
   NetworkTransactionModel _truncate(NetworkTransactionModel value) {

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/entities/network_transaction.dart';
 import '../widgets/method_chip.dart';
 import '../widgets/section_card.dart';
+import '../utils/execution_time_color.dart';
 import '../widgets/status_badge.dart';
 
 class RequestComparePage extends StatelessWidget {
@@ -297,6 +298,7 @@ class _MetricRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDuration = label == 'Duration';
     final maxValue = math.max(leftValue ?? 0, rightValue ?? 0);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
@@ -308,7 +310,9 @@ class _MetricRow extends StatelessWidget {
                 child: _MetricValue(
                   value: left,
                   emphasis: different && _leftWins,
-                  color: colors.primary,
+                  color: isDuration
+                      ? getExecutionTimeColor(leftValue ?? 0)
+                      : colors.primary,
                 ),
               ),
               SizedBox(
@@ -326,7 +330,9 @@ class _MetricRow extends StatelessWidget {
                   value: right,
                   alignEnd: true,
                   emphasis: different && !_leftWins,
-                  color: colors.tertiary,
+                  color: isDuration
+                      ? getExecutionTimeColor(rightValue ?? 0)
+                      : colors.tertiary,
                 ),
               ),
             ],
@@ -339,7 +345,9 @@ class _MetricRow extends StatelessWidget {
                   child: _Bar(
                     value: leftValue ?? 0,
                     maximum: maxValue,
-                    color: colors.primary,
+                    color: isDuration
+                        ? getExecutionTimeColor(leftValue ?? 0)
+                        : colors.primary,
                   ),
                 ),
                 const SizedBox(width: 86),
@@ -347,7 +355,9 @@ class _MetricRow extends StatelessWidget {
                   child: _Bar(
                     value: rightValue ?? 0,
                     maximum: maxValue,
-                    color: colors.tertiary,
+                    color: isDuration
+                        ? getExecutionTimeColor(rightValue ?? 0)
+                        : colors.tertiary,
                   ),
                 ),
               ],

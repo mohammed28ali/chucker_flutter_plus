@@ -8,6 +8,7 @@ import 'package:chucker_flutter_plus/src/network_logging/curl_command_builder.da
 
 import '../../../../core/core.dart';
 import '../../domain/entities/network_transaction.dart';
+import '../../domain/repositories/network_transaction_repository.dart';
 import '../chucker_flutter.dart';
 import '../widgets/body_viewer.dart';
 import '../widgets/headers_section.dart';
@@ -15,10 +16,16 @@ import '../widgets/key_value_row.dart';
 import '../widgets/method_chip.dart';
 import '../widgets/section_card.dart';
 import '../widgets/status_badge.dart';
+import '../utils/execution_time_color.dart';
 
 class RequestDetailPage extends StatefulWidget {
-  const RequestDetailPage({super.key, required this.transaction});
+  const RequestDetailPage({
+    super.key,
+    required this.transaction,
+    this.transactions,
+  });
   final NetworkTransaction transaction;
+  final NetworkTransactionRepository? transactions;
 
   @override
   State<RequestDetailPage> createState() => _RequestDetailPageState();
@@ -28,10 +35,12 @@ class _RequestDetailPageState extends State<RequestDetailPage>
     with TickerProviderStateMixin {
   late TabController _tabCtrl;
   late final List<_TabDef> _tabs;
+  Duration? _endpointAverage;
 
   @override
   void initState() {
     super.initState();
+    _loadEndpointAverage();
     final t = widget.transaction;
     _tabs = [
       const _TabDef(AppStrings.tabOverview, Icons.info_outline),
@@ -39,10 +48,21 @@ class _RequestDetailPageState extends State<RequestDetailPage>
       const _TabDef(AppStrings.tabResponse, Icons.download_outlined),
       if (t.error != null)
         const _TabDef(AppStrings.tabError, Icons.error_outline),
-      if (_isMedia(t) || _multipartAttachments(t.rawRequestBody).isNotEmpty)
+      if (_isMedia(t) ||
+          t.responseMedia.isNotEmpty ||
+          _multipartAttachments(t.rawRequestBody).isNotEmpty)
         const _TabDef(AppStrings.tabMedia, Icons.image_outlined),
     ];
     _tabCtrl = TabController(length: _tabs.length, vsync: this);
+  }
+
+  Future<void> _loadEndpointAverage() async {
+    final repository = widget.transactions;
+    if (repository == null) return;
+    final average = await repository.getEndpointAverageDuration(
+      widget.transaction,
+    );
+    if (mounted) setState(() => _endpointAverage = average);
   }
 
   @override
@@ -160,7 +180,10 @@ class _RequestDetailPageState extends State<RequestDetailPage>
 
   Widget _buildTab(String label, NetworkTransaction t) {
     return switch (label) {
-      AppStrings.tabOverview => _OverviewTab(transaction: t),
+      AppStrings.tabOverview => _OverviewTab(
+        transaction: t,
+        endpointAverage: _endpointAverage,
+      ),
       AppStrings.tabRequest => _RequestTab(transaction: t),
       AppStrings.tabResponse => _ResponseTab(transaction: t),
       AppStrings.tabError => _ErrorTab(transaction: t),
@@ -324,7 +347,7 @@ class _HeaderState extends State<_Header> {
               style: TextStyle(
                 fontSize: AppSizes.textMd,
                 fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurfaceVariant,
+                color: getExecutionTimeColor(t.duration.inMilliseconds),
               ),
             ),
             const Spacer(),
@@ -433,8 +456,9 @@ class _HeaderState extends State<_Header> {
 // ── Overview tab ─────────────────────────────────────────────────────────────
 
 class _OverviewTab extends StatelessWidget {
-  const _OverviewTab({required this.transaction});
+  const _OverviewTab({required this.transaction, this.endpointAverage});
   final NetworkTransaction transaction;
+  final Duration? endpointAverage;
 
   @override
   Widget build(BuildContext context) {
@@ -448,12 +472,14 @@ class _OverviewTab extends StatelessWidget {
         false,
       ),
       (AppStrings.labelHost, t.host, true),
-      (AppStrings.labelPath, t.uri.path.isEmpty ? '/' : t.uri.path, true),
+      (AppStrings.labelPath, t.endpointPath, true),
       (AppStrings.labelQuery, t.uri.query.isEmpty ? '—' : t.uri.query, true),
       (AppStrings.labelContentType, t.contentType ?? '—', false),
       (AppStrings.labelRequestSize, _sizeStr(t.requestBodySize), false),
       (AppStrings.labelResponseSize, _sizeStr(t.responseBodySize), false),
       (AppStrings.labelDuration, '${t.duration.inMilliseconds} ms', false),
+      if (endpointAverage != null)
+        ('Endpoint average', '${endpointAverage!.inMilliseconds} ms', false),
       (AppStrings.labelStarted, t.startedAt.toLocal().toString(), false),
       (AppStrings.labelCompleted, t.completedAt.toLocal().toString(), false),
       if (t.requestBodyTruncated)
@@ -480,6 +506,12 @@ class _OverviewTab extends StatelessWidget {
                   label: rows[i].$1,
                   value: rows[i].$2,
                   monospace: rows[i].$3,
+                  valueColor: rows[i].$1 == AppStrings.labelDuration
+                      ? getExecutionTimeColor(t.duration.inMilliseconds)
+                      : rows[i].$1 == 'Endpoint average' &&
+                            endpointAverage != null
+                      ? getExecutionTimeColor(endpointAverage!.inMilliseconds)
+                      : null,
                 ),
                 if (i < rows.length - 1) const KeyValueDivider(),
               ],
@@ -747,6 +779,7 @@ class _MediaTab extends StatelessWidget {
         ? _decodeMediaBytes(t.rawResponseBody)
         : null;
     final attachments = _multipartAttachments(t.rawRequestBody);
+    final responseMedia = t.responseMedia;
 
     return ListView(
       padding: const EdgeInsets.all(AppSizes.paddingLg),
@@ -793,6 +826,26 @@ class _MediaTab extends StatelessWidget {
                       contentType: t.contentType ?? 'video/unknown',
                       size: _sizeStr(t.responseBodySize),
                     ),
+            ),
+          ),
+        ],
+        if (responseMedia.isNotEmpty) ...[
+          const SizedBox(height: AppSizes.gap12),
+          SectionCard(
+            title: 'Response media',
+            child: Column(
+              children: [
+                for (final media in responseMedia)
+                  _AttachmentPreview(
+                    attachment: {
+                      'filename':
+                          media.filename ?? media.name ?? 'Response media',
+                      'contentType': media.contentType,
+                      'size': media.size,
+                      if (media.rawBody != null) 'base64': media.rawBody,
+                    },
+                  ),
+              ],
             ),
           ),
         ],

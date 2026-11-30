@@ -17,6 +17,7 @@ class NetworkTransactionModel extends NetworkTransaction {
     super.contentType,
     super.imageWidth,
     super.imageHeight,
+    super.responseMedia,
     super.error,
     super.stackTrace,
     super.requestBodyTruncated,
@@ -40,34 +41,43 @@ class NetworkTransactionModel extends NetworkTransaction {
         contentType: transaction.contentType,
         imageWidth: transaction.imageWidth,
         imageHeight: transaction.imageHeight,
+        responseMedia: transaction.responseMedia,
         error: transaction.error,
         stackTrace: transaction.stackTrace,
         requestBodyTruncated: transaction.requestBodyTruncated,
         responseBodyTruncated: transaction.responseBodyTruncated,
       );
 
-  factory NetworkTransactionModel.fromJson(Map<String, Object?> json) =>
-      NetworkTransactionModel(
-        id: json['id']! as String,
-        startedAt: DateTime.parse(json['startedAt']! as String),
-        completedAt: DateTime.parse(json['completedAt']! as String),
-        method: json['method']! as String,
-        uri: Uri.parse(json['uri']! as String),
-        statusCode: json['statusCode'] as int?,
-        requestHeaders: _stringMap(json['requestHeaders']),
-        responseHeaders: _stringMap(json['responseHeaders']),
-        rawRequestBody: json['rawRequestBody'] as String?,
-        rawResponseBody: json['rawResponseBody'] as String?,
-        requestBodySize: json['requestBodySize'] as int? ?? 0,
-        responseBodySize: json['responseBodySize'] as int? ?? 0,
-        contentType: json['contentType'] as String?,
-        imageWidth: json['imageWidth'] as int?,
-        imageHeight: json['imageHeight'] as int?,
-        error: json['error'] as String?,
-        stackTrace: json['stackTrace'] as String?,
-        requestBodyTruncated: json['requestBodyTruncated'] as bool? ?? false,
-        responseBodyTruncated: json['responseBodyTruncated'] as bool? ?? false,
-      );
+  factory NetworkTransactionModel.fromJson(
+    Map<String, Object?> json,
+  ) => NetworkTransactionModel(
+    id: json['id']! as String,
+    startedAt: DateTime.parse(json['startedAt']! as String),
+    completedAt: DateTime.parse(json['completedAt']! as String),
+    method: json['method']! as String,
+    uri: Uri.parse(json['uri']! as String),
+    statusCode: json['statusCode'] as int?,
+    requestHeaders: _stringMap(json['requestHeaders']),
+    responseHeaders: _stringMap(json['responseHeaders']),
+    rawRequestBody: json['rawRequestBody'] as String?,
+    rawResponseBody: json['rawResponseBody'] as String?,
+    requestBodySize: json['requestBodySize'] as int? ?? 0,
+    responseBodySize: json['responseBodySize'] as int? ?? 0,
+    contentType: json['contentType'] as String?,
+    imageWidth: json['imageWidth'] as int?,
+    imageHeight: json['imageHeight'] as int?,
+    responseMedia: (json['responseMedia'] as List<Object?>? ?? const [])
+        .whereType<Map>()
+        .map(
+          (entry) =>
+              NetworkMediaAttachment.fromJson(entry.cast<String, Object?>()),
+        )
+        .toList(growable: false),
+    error: json['error'] as String?,
+    stackTrace: json['stackTrace'] as String?,
+    requestBodyTruncated: json['requestBodyTruncated'] as bool? ?? false,
+    responseBodyTruncated: json['responseBodyTruncated'] as bool? ?? false,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -86,6 +96,7 @@ class NetworkTransactionModel extends NetworkTransaction {
     'contentType': contentType,
     'imageWidth': imageWidth,
     'imageHeight': imageHeight,
+    'responseMedia': responseMedia.map((media) => media.toJson()).toList(),
     'error': error,
     'stackTrace': stackTrace,
     'requestBodyTruncated': requestBodyTruncated,
