@@ -370,6 +370,7 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
           } else if (v == 'export') {
             try {
               final json = await ChuckerFlutterPlus.exportLogs();
+              final text = _formatLogsAsTree(json);
               await SharePlus.instance.share(
                 ShareParams(
                   files: [
@@ -379,7 +380,7 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
                     ),
                   ],
                   fileNameOverrides: ['chucker_logs.json'],
-                  text: 'Chucker network logs',
+                  text: text,
                 ),
               );
             } catch (error) {
@@ -394,6 +395,49 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
       ),
     ],
   );
+
+  String _formatLogsAsTree(String json) {
+    final logs = jsonDecode(json) as List<dynamic>;
+    if (logs.isEmpty) return 'Chucker network logs\n└── No logs';
+
+    final output = StringBuffer('Chucker network logs');
+    for (var index = 0; index < logs.length; index++) {
+      final log = logs[index] as Map<String, dynamic>;
+      final isLast = index == logs.length - 1;
+      final branch = isLast ? '└── ' : '├── ';
+      final child = isLast ? '    ' : '│   ';
+      output
+        ..write('\n$branch${log['method']} ${log['url']}')
+        ..write('\n$child├── Status: ${log['statusCode'] ?? 'Pending'}')
+        ..write('\n$child├── Timestamp: ${log['timestamp']}')
+        ..write('\n$child├── Duration: ${log['durationMs']} ms');
+
+      final error = log['error'];
+      if (error != null) output.write('\n$child├── Error: $error');
+      _writeTreeSection(output, child, 'Request headers', log['requestHeaders']);
+      _writeTreeSection(output, child, 'Request body', log['requestBody']);
+      _writeTreeSection(output, child, 'Response headers', log['responseHeaders']);
+      _writeTreeSection(output, child, 'Response body', log['responseBody']);
+    }
+    return output.toString();
+  }
+
+  void _writeTreeSection(
+    StringBuffer output,
+    String prefix,
+    String title,
+    Object? value,
+  ) {
+    if (value == null || value.toString().isEmpty) return;
+    final formatted = value is Map || value is List
+        ? const JsonEncoder.withIndent('  ').convert(value)
+        : value.toString();
+    final lines = formatted.split('\n');
+    output.write('\n$prefix├── $title: ${lines.first}');
+    for (final line in lines.skip(1)) {
+      output.write('\n$prefix│   $line');
+    }
+  }
 
   AppBar _selectAppBar(ThemeData theme) => AppBar(
     leading: IconButton(
