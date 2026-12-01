@@ -79,7 +79,9 @@ class _EndpointRequestsPageState extends State<EndpointRequestsPage> {
   Widget build(BuildContext context) {
     final requests = _filtered();
     final first = widget.transactions.first;
-    return Scaffold(
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Endpoint requests'),
         bottom: PreferredSize(
@@ -155,6 +157,7 @@ class _EndpointRequestsPageState extends State<EndpointRequestsPage> {
                   ),
           ),
         ],
+      ),
       ),
     );
   }

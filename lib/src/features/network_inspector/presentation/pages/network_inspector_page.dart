@@ -158,7 +158,9 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Scaffold(
       appBar: _selectMode ? _selectAppBar(theme) : _normalAppBar(theme),
       body: FutureBuilder<List<NetworkTransaction>>(
         future: _future,
@@ -292,6 +294,7 @@ class _NetworkInspectorPageState extends State<NetworkInspectorPage> {
             ],
           );
         },
+      ),
       ),
     );
   }

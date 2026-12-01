@@ -11,7 +11,9 @@ class InspectorSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Scaffold(
       appBar: AppBar(title: const Text(AppStrings.inspectorSettingsTitle)),
       body: ValueListenableBuilder<InspectorSettings>(
         valueListenable: ChuckerFlutterPlus.settings,
@@ -212,6 +214,7 @@ class InspectorSettingsPage extends StatelessWidget {
             const SizedBox(height: AppSizes.gap24),
           ],
         ),
+      ),
       ),
     );
   }

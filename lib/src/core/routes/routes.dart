@@ -110,22 +110,28 @@ abstract final class AppRoutes {
         final bytes = settings.arguments as Uint8List;
         return MaterialPageRoute<void>(
           settings: settings,
-          builder: (_) => Scaffold(
-            backgroundColor: Colors.black,
-            appBar: AppBar(
+          builder: (_) => Directionality(
+            textDirection: TextDirection.ltr,
+            child: Scaffold(
               backgroundColor: Colors.black,
-              iconTheme: const IconThemeData(color: Colors.white),
+              appBar: AppBar(
+                backgroundColor: Colors.black,
+                iconTheme: const IconThemeData(color: Colors.white),
+              ),
+              body: Center(child: InteractiveViewer(child: Image.memory(bytes))),
             ),
-            body: Center(child: InteractiveViewer(child: Image.memory(bytes))),
           ),
         );
 
       default:
         return MaterialPageRoute<void>(
           settings: settings,
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('Not Found')),
-            body: Center(child: Text('No route defined for ${settings.name}')),
+          builder: (_) => Directionality(
+            textDirection: TextDirection.ltr,
+            child: Scaffold(
+              appBar: AppBar(title: const Text('Not Found')),
+              body: Center(child: Text('No route defined for ${settings.name}')),
+            ),
           ),
         );
     }

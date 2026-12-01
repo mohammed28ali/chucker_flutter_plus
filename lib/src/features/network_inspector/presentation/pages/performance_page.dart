@@ -31,34 +31,37 @@ class _PerformancePageState extends State<PerformancePage> {
   void _load() => _future = widget.dependencies.transactions.getAll();
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Performance'),
-      actions: [
-        IconButton(
-          tooltip: 'Refresh',
-          onPressed: () => setState(() {
-            _load();
-          }),
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
-    ),
-    body: FutureBuilder<List<NetworkTransaction>>(
-      future: _future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final transactions = snapshot.data ?? const <NetworkTransaction>[];
-        if (transactions.isEmpty) {
-          return const Center(child: Text('No captured requests yet'));
-        }
-        return _PerformanceContent(
-          transactions: transactions,
-          repository: widget.dependencies.transactions,
-        );
-      },
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Text('Performance'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: () => setState(() {
+              _load();
+            }),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: FutureBuilder<List<NetworkTransaction>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final transactions = snapshot.data ?? const <NetworkTransaction>[];
+          if (transactions.isEmpty) {
+            return const Center(child: Text('No captured requests yet'));
+          }
+          return _PerformanceContent(
+            transactions: transactions,
+            repository: widget.dependencies.transactions,
+          );
+        },
+      ),
     ),
   );
 }

@@ -16,14 +16,19 @@ class RequestComparePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (requests.length != 2) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Compare requests')),
-        body: const Center(child: Text('Select two requests to compare.')),
+      return Directionality(
+        textDirection: TextDirection.ltr,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Compare requests')),
+          body: const Center(child: Text('Select two requests to compare.')),
+        ),
       );
     }
     final left = requests[0];
     final right = requests[1];
-    return Scaffold(
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Request comparison'),
         actions: [
@@ -71,6 +76,7 @@ class RequestComparePage extends StatelessWidget {
             ),
           ],
         ],
+      ),
       ),
     );
   }

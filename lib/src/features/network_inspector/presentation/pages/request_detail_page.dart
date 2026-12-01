@@ -82,7 +82,9 @@ class _RequestDetailPageState extends State<RequestDetailPage>
     final t = widget.transaction;
     final theme = Theme.of(context);
 
-    return Scaffold(
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Scaffold(
       body: NestedScrollView(
         headerSliverBuilder: (ctx, innerBoxScrolled) => [
           SliverAppBar(
@@ -175,6 +177,7 @@ class _RequestDetailPageState extends State<RequestDetailPage>
           controller: _tabCtrl,
           children: _tabs.map((tab) => _buildTab(tab.label, t)).toList(),
         ),
+      ),
       ),
     );
   }
