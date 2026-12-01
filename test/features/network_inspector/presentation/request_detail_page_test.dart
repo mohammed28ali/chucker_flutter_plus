@@ -5,7 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-NetworkTransaction _makeTransaction({String? rawResponseBody}) {
+NetworkTransaction _makeTransaction({
+  String? rawRequestBody,
+  String? rawResponseBody,
+}) {
   return NetworkTransaction(
     id: '1',
     startedAt: DateTime(2026, 1, 1, 12, 0, 0),
@@ -13,8 +16,12 @@ NetworkTransaction _makeTransaction({String? rawResponseBody}) {
     method: 'GET',
     uri: Uri.parse('https://example.com/api/posts'),
     statusCode: 200,
-    requestHeaders: const {'accept': 'application/json'},
+    requestHeaders: const {
+      'accept': 'application/json',
+      'content-type': 'application/json',
+    },
     responseHeaders: const {'content-type': 'application/json'},
+    rawRequestBody: rawRequestBody,
     rawResponseBody: rawResponseBody,
     contentType: 'application/json',
   );
@@ -114,5 +121,37 @@ void main() {
     expect(clipboard, startsWith("curl -X 'GET' \\\n"));
     expect(clipboard, endsWith("  'https://example.com/api/posts'"));
     expect(shared[2], '```\n$clipboard\n```');
+  });
+
+  testWidgets('RequestDetailPage request tab has Formatted switch and views', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RequestDetailPage(
+          transaction: _makeTransaction(
+            rawRequestBody: '{"name":"Alice","role":"admin"}',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(AppStrings.tabRequest));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.labelFormatted), findsOneWidget);
+    expect(find.byType(Switch), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(AppStrings.bodyViewTree));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(AppStrings.bodyViewPretty));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
   });
 }
