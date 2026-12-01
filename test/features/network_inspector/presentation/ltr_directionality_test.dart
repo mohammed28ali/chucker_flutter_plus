@@ -24,8 +24,7 @@ void main() {
   tearDown(ChuckerFlutterPlus.hideInspector);
 
   tearDownAll(() async {
-    await ChuckerFlutterPlus.dispose();
-    await Hive.close();
+    ChuckerFlutterPlus.hideInspector();
     await hiveDirectory.delete(recursive: true);
   });
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.12
+
+- Forced `TextDirection.ltr` across the inspector overlay, in-app request banner, and speed test sheet so package UI always renders left-to-right regardless of the host app's RTL/LTR directionality.
+
 ## 1.1.11
 
 - Improved media type parsing in `BodyCapture` and removed an unused import in `EndpointRequestsPage`.
