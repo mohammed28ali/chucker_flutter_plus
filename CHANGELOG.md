@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.13
+
+- Added the `Formatted` JSON pretty-print toggle and shared format controls to the Request body section in `RequestDetailPage`, matching the Response body section.
+- Wrapped all individual inspector screens and routes in `Directionality(textDirection: TextDirection.ltr)` so they stay left-to-right even when pushed directly in an RTL host app.
+
 ## 1.1.12
 
 - Forced `TextDirection.ltr` across the inspector overlay, in-app request banner, and speed test sheet so package UI always renders left-to-right regardless of the host app's RTL/LTR directionality.
