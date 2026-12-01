@@ -155,8 +155,10 @@ class _AnimatedBannerState extends State<_AnimatedBanner>
       right: AppSizes.paddingMd,
       top: widget.top ? 44 : null,
       bottom: widget.top ? null : 24,
-      child: FadeTransition(
-        opacity: _fade,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: FadeTransition(
+          opacity: _fade,
         child: SlideTransition(
           position: _slide,
           child: Dismissible(
@@ -276,6 +278,7 @@ class _AnimatedBannerState extends State<_AnimatedBanner>
             ),
           ),
         ),
+      ),
       ),
     );
   }

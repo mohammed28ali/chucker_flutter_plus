@@ -506,47 +506,50 @@ class _IsolatedInspectorState extends State<_IsolatedInspector> {
             _hostBrightness == Brightness.dark);
     final theme = dark ? InspectorTheme.dark() : InspectorTheme.light();
     return SizedBox.expand(
-      child: Theme(
-        data: theme,
-        child: MediaQuery(
-          data:
-              MediaQuery.maybeOf(context)?.copyWith(
-                platformBrightness: dark ? Brightness.dark : Brightness.light,
-              ) ??
-              MediaQueryData(
-                platformBrightness: dark ? Brightness.dark : Brightness.light,
-              ),
-          child: Material(
-            color: theme.scaffoldBackgroundColor,
-            child: Localizations.override(
-              context: context,
-              // material_ui has its own MaterialLocalizations type, separate
-              // from Flutter's. Keep host delegates and also load the
-              // delegates needed by inspector widgets.
-              delegates: [
-                ...GlobalMaterialLocalizations.delegates,
-                DefaultMaterialLocalizations.delegate,
-              ],
-              child: SafeArea(
-                child: PopScope(
-                  canPop: false,
-                  onPopInvokedWithResult: (didPop, result) {
-                    if (didPop) return;
-                    final navigator = Navigator.of(context);
-                    if (navigator.canPop()) {
-                      navigator.pop();
-                    } else {
-                      ChuckerFlutterPlus.hideInspector();
-                    }
-                  },
-                  child: Navigator(
-                    onGenerateRoute: (routeSettings) =>
-                        AppRoutes.onGenerateRoute(
-                          routeSettings,
-                          dependencies: widget.dependencies,
-                          initialRequestId: widget.requestId,
-                          onClose: ChuckerFlutterPlus.hideInspector,
-                        ),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Theme(
+          data: theme,
+          child: MediaQuery(
+            data:
+                MediaQuery.maybeOf(context)?.copyWith(
+                  platformBrightness: dark ? Brightness.dark : Brightness.light,
+                ) ??
+                MediaQueryData(
+                  platformBrightness: dark ? Brightness.dark : Brightness.light,
+                ),
+            child: Material(
+              color: theme.scaffoldBackgroundColor,
+              child: Localizations.override(
+                context: context,
+                // material_ui has its own MaterialLocalizations type, separate
+                // from Flutter's. Keep host delegates and also load the
+                // delegates needed by inspector widgets.
+                delegates: [
+                  ...GlobalMaterialLocalizations.delegates,
+                  DefaultMaterialLocalizations.delegate,
+                ],
+                child: SafeArea(
+                  child: PopScope(
+                    canPop: false,
+                    onPopInvokedWithResult: (didPop, result) {
+                      if (didPop) return;
+                      final navigator = Navigator.of(context);
+                      if (navigator.canPop()) {
+                        navigator.pop();
+                      } else {
+                        ChuckerFlutterPlus.hideInspector();
+                      }
+                    },
+                    child: Navigator(
+                      onGenerateRoute: (routeSettings) =>
+                          AppRoutes.onGenerateRoute(
+                            routeSettings,
+                            dependencies: widget.dependencies,
+                            initialRequestId: widget.requestId,
+                            onClose: ChuckerFlutterPlus.hideInspector,
+                          ),
+                    ),
                   ),
                 ),
               ),

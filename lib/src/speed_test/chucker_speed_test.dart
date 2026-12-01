@@ -24,10 +24,13 @@ class ChuckerSpeedTest {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
-    builder: (_) => _SpeedTestPage(
-      downloadUrl: downloadUrl,
-      uploadUrl: uploadUrl,
-      latencyUrl: latencyUrl,
+    builder: (_) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: _SpeedTestPage(
+        downloadUrl: downloadUrl,
+        uploadUrl: uploadUrl,
+        latencyUrl: latencyUrl,
+      ),
     ),
   );
 }
